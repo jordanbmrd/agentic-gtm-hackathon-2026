@@ -217,3 +217,98 @@ class Campaign(BaseModel):
     audio_path: Optional[str] = None
     email: Optional[EmailDraft] = None  # email to the primary contact (kept for back-compat)
     emails: List[EmailDraft] = Field(default_factory=list, description="Role-tailored email per committee member")
+    outcome: Optional[str] = Field(
+        None, description="Real-world outcome logged by the user: reply | meeting | closed_won | closed_lost"
+    )
+
+
+# --------------------------------------------------- 8. ICP lab (outcome eval)
+class CandidateSegment(BaseModel):
+    """One candidate ICP segment proposed by the eval — a hypothesis, never a conclusion."""
+
+    name: str = Field(description="Short memorable segment name")
+    kind: str = Field(description="'derived' (pattern in the wins) or 'hypothetical' (novel, proposed to test)")
+    criteria: str = Field(description="Matchable description: industry, size, geo, buyer title, trigger…")
+    hypothesis: str = Field(description="Why this segment should convert, grounded in the training outcomes")
+    supporting_n: int = Field(ge=0, description="How many training wins support it — small N stated openly")
+
+
+class ICPReport(BaseModel):
+    """The eval's re-derivation of the ICP from outcome rows. Proposes, never concludes."""
+
+    derived_icp: str = Field(
+        description="Candidate ICP in one paragraph, framed as 'worth testing, based on n=X wins' — never 'your ICP is'"
+    )
+    segments: List[CandidateSegment] = Field(description="3-5 segments, at least one 'hypothetical'")
+    anti_patterns: List[str] = Field(description="Attributes that show up in losses — accounts to deprioritize")
+    caveat: str = Field(description="One honest line on sample size and what the loop still has to learn")
+
+
+class HoldoutPrediction(BaseModel):
+    """Blind verdict on one held-out account: would the derived ICP have targeted it?"""
+
+    company_name: str
+    would_convert: bool = Field(description="True if the account matches the derived ICP / a segment")
+    matched_segment: Optional[str] = Field(None, description="Name of the matching segment, if any")
+    why: str = Field(description="One line: which attributes drove the verdict")
+
+
+class HoldoutPredictions(BaseModel):
+    predictions: List[HoldoutPrediction]
+
+
+# --------------------------------------------------------------- 9. Inbound
+# The channels our inbound strategy runs — each carries a different intent weight.
+INBOUND_CHANNELS = (
+    "seo",              # organic search — problem-aware, medium intent
+    "geo",              # AI-answer engines (ChatGPT, Perplexity…) — high-consideration research
+    "newsletter",       # segmented by signal cohort — warm, already opted in
+    "signal_landing",   # landing page generated per signal — highest intent, self-selected fit
+    "lead_magnet",      # gated asset download — topic interest, early stage
+    "content",          # posts/content aimed at target-account themes — earliest touch
+    "other",
+)
+
+
+class InboundSubmission(BaseModel):
+    """One incoming lead as the marketing stack hands it over — simulated for the demo."""
+
+    company_name: str
+    domain: Optional[str] = None
+    channel: str = Field(description="Which inbound channel it arrived through (see INBOUND_CHANNELS)")
+    contact_name: Optional[str] = None
+    contact_title: Optional[str] = None
+    interactions: int = Field(ge=1, description="Total touches with the contact or company")
+    interaction_history: List[str] = Field(
+        description="The touches, most recent first, each with rough timing — "
+        "e.g. 'filled the contact form (today)', 'downloaded the outbound playbook ×2 (last week)'"
+    )
+    context: str = Field(description="The inbound message / form submission, in the lead's own words")
+
+
+class InboundBatch(BaseModel):
+    """A fortnight of inbound leads, fabricated from the accounts the console already knows."""
+
+    leads: List[InboundSubmission]
+
+
+class InboundVerdict(BaseModel):
+    """Score, pre-qualify and route one inbound lead, judged against the (derived) ICP."""
+
+    company_name: str
+    score: int = Field(ge=0, le=100, description="ICP-fit score")
+    route: str = Field(description="'hot' (book now) | 'qualified' (SDR follow-up) | 'nurture' | 'ignore'")
+    matched_segment: Optional[str] = Field(None, description="Derived-ICP segment this lead matches, if any")
+    reasons: str = Field(description="Why this score — tie to ICP attributes and the lead's own words")
+    prequalified: bool = Field(description="Step 2 verdict: worth a human touch (route hot/qualified) or not")
+    comment: str = Field(description="Pre-qualification comment for the CRM — one or two sentences a rep reads first")
+    next_action: str = Field(description="One concrete next step for the revenue owner")
+
+
+# ------------------------------------------------------- 10. Morning briefing
+class BriefingScript(BaseModel):
+    """The spoken morning briefing Gradium voices for the founder — signals overnight."""
+
+    headline: str = Field(description="One-line summary, e.g. 'Three accounts moved overnight'")
+    script: str = Field(description="Spoken script, 45-70 seconds, plain prose, no markdown")
+    highlights: List[str] = Field(description="3-5 short bullets shown next to the player")

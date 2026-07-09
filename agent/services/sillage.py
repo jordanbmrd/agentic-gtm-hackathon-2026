@@ -10,11 +10,33 @@ API conventions (docs.getsillage.com, v2):
 from __future__ import annotations
 
 import asyncio
+import json
+from pathlib import Path
 from typing import Any, Optional
 
 import httpx
 
 from ..config import settings
+
+# Snapshot cache: Sillage's LinkedIn pipe is a pre-release crash test — the demo
+# must never depend on a live call. Every successful fetch is snapshotted; on a
+# failed or empty fetch we serve the last snapshot instead.
+CACHE_V2 = settings.out_dir / "_signals_cache_v2.json"
+
+
+def load_snapshot(path: Path = CACHE_V2) -> list[dict[str, Any]]:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_snapshot(signals: list[dict[str, Any]], path: Path = CACHE_V2) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(signals, indent=2, ensure_ascii=False, default=str))
+    except OSError:
+        pass  # cache is best-effort, never fatal
 
 
 class SillageClient:
@@ -24,16 +46,26 @@ class SillageClient:
         self._base = settings.sillage_base_url
 
     async def list_signals(self, limit: int = 50, max_pages: int = 3) -> list[dict[str, Any]]:
-        """Newest-first detection feed: v2 cursor pagination, v1 page fallback.
+        """Newest-first detection feed: v2 cursor pagination, v1 fallback, snapshot backstop.
 
         The v2 /workspace/signals route currently 404s on some workspaces, while
         v1 is known-good — so any v2 failure (or empty read) falls back to v1.
+        Sillage's LinkedIn pipe is a pre-release crash test, so if both live reads
+        fail or come back empty we serve the last snapshot; every good read is saved.
         """
         try:
             signals = await self._list_signals_v2(limit, max_pages)
         except Exception:
             signals = []
-        return signals or await self._list_signals_v1(limit)
+        if not signals:
+            try:
+                signals = await self._list_signals_v1(limit)
+            except Exception:
+                signals = []
+        if signals:
+            save_snapshot(signals)
+            return signals
+        return load_snapshot()
 
     async def _list_signals_v2(self, limit: int, max_pages: int) -> list[dict[str, Any]]:
         signals: list[dict[str, Any]] = []

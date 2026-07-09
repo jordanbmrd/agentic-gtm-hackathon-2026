@@ -78,60 +78,60 @@ def _live_accounts(signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return accounts
 
 
-# --- Illustrative SAMPLE accounts (fictional people, real customer companies) ---
+# --- Illustrative SAMPLE accounts (synthetic — the won customers of the sample CRM) ---
 _L = "SAMPLE — illustrative churn signal, not a real Sillage detection"
 SAMPLE_ACCOUNTS: list[dict[str, Any]] = [
     {
-        "id": "sample-qonto", "sample": True, "label": _L,
-        "company_name": "Qonto", "company_domain": "qonto.com",
+        "id": "sample-flandriapay", "sample": True, "label": _L,
+        "company_name": "Flandria Pay", "company_domain": "flandriapay.be",
         "risk_level": _HIGH, "score": _SCORE[_HIGH],
         "signal_type": "newJob", "signal_date": "2026-06-28",
-        "signal_excerpt": "After 3 great years I'm moving on — thrilled to join [competitor] to lead RevOps.",
-        "contact_name": "Camille Fontaine", "contact_headline": "ex-VP Revenue Operations at Qonto",
-        "why": "Your primary champion has left Qonto for a rival — the renewal relationship no longer holds.",
+        "signal_excerpt": "After 4 great years I'm moving on — thrilled to lead RevOps at a fintech scale-up.",
+        "contact_name": "Marie Claes", "contact_headline": "ex-VP Revenue at Flandria Pay (was our buyer)",
+        "why": "Your primary champion has left Flandria Pay — the renewal relationship no longer holds.",
         "save_action": "Treat the account as champion-less: urgently map the new RevOps owner, secure a warm re-intro, and re-establish value before renewal.",
         "source_url": "",
     },
     {
-        "id": "sample-algolia", "sample": True, "label": _L,
-        "company_name": "Algolia", "company_domain": "algolia.com",
+        "id": "sample-scheldt", "sample": True, "label": _L,
+        "company_name": "Scheldt Software", "company_domain": "scheldtsoftware.be",
         "risk_level": _HIGH, "score": 82,
         "signal_type": "leadCommentedCompetitorContent", "signal_date": "2026-07-02",
         "signal_excerpt": "Commented on a competitor's launch: 'This is exactly the workflow we've been missing — booking a demo.'",
-        "contact_name": "Youssef Amrani", "contact_headline": "Head of Growth at Algolia",
+        "contact_name": "Els Vermeulen", "contact_headline": "Head of Revenue at Scheldt Software",
         "why": "An active decision-maker is publicly evaluating a competitor before renewal.",
-        "save_action": "Reach Youssef promptly and differentiate before the competitor frames the narrative; line up an ROI review ahead of renewal.",
+        "save_action": "Reach Els promptly and differentiate before the competitor frames the narrative; line up an ROI review ahead of renewal.",
         "source_url": "",
     },
     {
-        "id": "sample-devoteam", "sample": True, "label": _L,
-        "company_name": "Devoteam", "company_domain": "devoteam.com",
+        "id": "sample-staffsonar", "sample": True, "label": _L,
+        "company_name": "StaffSonar", "company_domain": "staffsonar.ch",
         "risk_level": _MED, "score": _SCORE[_MED],
         "signal_type": "recentlyPromoted", "signal_date": "2026-06-19",
         "signal_excerpt": "Honored to step into the VP Sales role and rethink our GTM stack top to bottom.",
-        "contact_name": "Inès Lefevre", "contact_headline": "Promoted to VP Sales at Devoteam (was our buyer)",
-        "why": "Your champion's mandate changed and she's re-evaluating the stack — the relationship must be re-earned.",
-        "save_action": "Congratulatory outreach tying your value to her new VP mandate; get ahead of the stack review with an executive business review.",
+        "contact_name": "Reto Baumann", "contact_headline": "Promoted to VP Sales at StaffSonar (was our buyer)",
+        "why": "Your champion's mandate changed and he's re-evaluating the stack — the relationship must be re-earned.",
+        "save_action": "Congratulatory outreach tying your value to his new VP mandate; get ahead of the stack review with an executive business review.",
         "source_url": "",
     },
     {
-        "id": "sample-spendesk", "sample": True, "label": _L,
-        "company_name": "Spendesk", "company_domain": "spendesk.com",
+        "id": "sample-zugflow", "sample": True, "label": _L,
+        "company_name": "Zugflow", "company_domain": "zugflow.ch",
         "risk_level": _MED, "score": 55,
         "signal_type": "jobPosting", "signal_date": "2026-06-30",
         "signal_excerpt": "Now hiring: Head of Revenue Operations — own tooling consolidation and vendor rationalization.",
-        "contact_name": "Spendesk", "contact_headline": "Talent team",
+        "contact_name": "Zugflow", "contact_headline": "Talent team",
         "why": "A 'vendor rationalization' RevOps role at a customer signals a tooling review your renewal could lose.",
         "save_action": "Surface usage/ROI evidence now and consolidate your footprint; engage the current sponsor to be positioned as 'keep', not 'cut'.",
         "source_url": "",
     },
     {
-        "id": "sample-ktb", "sample": True, "label": _L,
-        "company_name": "Kiss The Bride", "company_domain": "kissthebride.fr",
+        "id": "sample-ticino", "sample": True, "label": _L,
+        "company_name": "Ticino Labs", "company_domain": "ticinolabs.ch",
         "risk_level": _LOW, "score": _SCORE[_LOW],
         "signal_type": "linkedinReaction", "signal_date": "2026-07-05",
         "signal_excerpt": "Reacted positively to your customer-story post about onboarding automation.",
-        "contact_name": "Léa Marchand", "contact_headline": "CRM Lead at Kiss The Bride",
+        "contact_name": "Elena Ricci", "contact_headline": "Founder & CEO at Ticino Labs",
         "why": "Positive engagement with your content — a healthy account, potential expansion, not churn.",
         "save_action": "Not a churn risk. Nurture for expansion/advocacy — consider a reference or case-study ask.",
         "source_url": "",
@@ -139,16 +139,32 @@ SAMPLE_ACCOUNTS: list[dict[str, Any]] = [
 ]
 
 
+CACHE_V1 = settings.out_dir / "_signals_cache_v1.json"
+
+
 async def _fetch_signals(http: httpx.AsyncClient) -> list[dict[str, Any]]:
-    """Read the live Sillage detection feed from the working v1 endpoint."""
+    """Read the live Sillage detection feed (v1 endpoint), snapshot-cached.
+
+    Same doctrine as the v2 client: never let the demo depend on a live call —
+    a successful fetch refreshes the snapshot, a failed/empty one serves it.
+    """
+    from .sillage import load_snapshot, save_snapshot
+
     host = settings.sillage_base_url.split("/api/")[0]  # https://api.getsillage.com
-    r = await http.get(
-        f"{host}/api/v1/workspace/signals",
-        params={"page": 1, "page_size": 50},
-        headers={"Authorization": f"Bearer {settings.sillage_api_key}"},
-    )
-    r.raise_for_status()
-    return r.json().get("data", [])
+    try:
+        r = await http.get(
+            f"{host}/api/v1/workspace/signals",
+            params={"page": 1, "page_size": 50},
+            headers={"Authorization": f"Bearer {settings.sillage_api_key}"},
+        )
+        r.raise_for_status()
+        signals = r.json().get("data", [])
+    except Exception:
+        return load_snapshot(CACHE_V1)
+    if signals:
+        save_snapshot(signals, CACHE_V1)
+        return signals
+    return load_snapshot(CACHE_V1)
 
 
 async def assess(http: httpx.AsyncClient, company: Company | None = None) -> dict[str, Any]:

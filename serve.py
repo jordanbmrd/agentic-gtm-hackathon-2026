@@ -20,14 +20,18 @@ import asyncio
 import json
 import mimetypes
 import threading
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
+from agent import briefing as briefing_mod
+from agent import credits, crm, icp, ledger
+from agent.brain import Brain
 from agent.config import settings
-from agent.models import Campaign, Company, MarketMap, ScoredSignal
+from agent.models import INBOUND_CHANNELS, Campaign, Company, MarketMap, ScoredSignal
 from agent.orchestrator import Orchestrator
 from agent.services.retention import assess as assess_retention
 from agent.services.sillage import SillageClient
@@ -41,6 +45,13 @@ OUT.mkdir(exist_ok=True)
 MODES = ("partnerships", "outbound")
 
 COMPANY_FILE = OUT / "_company.json"
+INBOUND_FILE = OUT / "_inbound.json"
+INBOUND_DIGEST_FILE = OUT / "_inbound_digest.json"
+# Real CRM export (gitignored) wins over the synthetic sample when present.
+REAL_CRM = ROOT / "data" / "crm.csv"
+SAMPLE_CRM = ROOT / "data" / "crm_sample.csv"
+
+OUTCOMES = ("reply", "meeting", "closed_won", "closed_lost")
 
 
 def leads_file(mode: str) -> Path:
@@ -56,6 +67,9 @@ _lock = threading.Lock()
 _finding = {m: {"running": False, "error": None} for m in MODES}  # per mode
 _builds: dict[str, dict] = {}  # lead_id -> {running, phase, error}
 _scan = {"running": False, "error": None}  # live Sillage signal run
+_eval = {"running": False, "error": None}
+_briefing = {"running": False, "error": None}
+_inbound = {"running": False, "error": None}
 
 # Live agent-reasoning feed, per job: 'find:<mode>' | 'build:<lead_id>' | 'scan'.
 # Each entry: {"kind": "step|thinking|search|result", "text": str}. Bounded.
@@ -189,6 +203,16 @@ def run_build(lead_id: str, mode: str) -> None:
         save_campaign(lead_id, campaign.model_dump())
         with _lock:
             _builds[lead_id] = {"running": False, "phase": "done", "error": None}
+        # every campaign is an experiment — it starts life as a ledger row
+        ledger.record(
+            kind="campaign",
+            motion=mode,
+            company=lead.company_name,
+            domain=lead.company_domain,
+            contact_title=campaign.contact.job_title if campaign.contact else None,
+            signal_type=lead.signal_type,
+            detail="campaign built (draft only — nothing sent)",
+        )
     except Exception as e:
         with _lock:
             _builds[lead_id] = {"running": False, "phase": None, "error": str(e)}
@@ -239,6 +263,203 @@ def run_scan() -> None:
     except Exception as e:
         with _lock:
             _scan.update(running=False, error=str(e))
+
+
+def run_eval() -> None:
+    """70/30 holdout: re-derive the ICP from the ledger, test it blind."""
+    company = Company(**load_company())
+
+    try:
+        asyncio.run(icp.run_holdout(company))
+        with _lock:
+            _eval.update(running=False, error=None)
+    except Exception as e:
+        with _lock:
+            _eval.update(running=False, error=str(e))
+
+
+def run_briefing() -> None:
+    """Spoken morning briefing: signals + churn radar + pipeline → Gradium."""
+    comp = load_company()
+    company = (
+        Company(**comp)
+        if comp
+        else Company(name=settings.brand_name, description=settings.brand_pitch)
+    )
+    at_risk = get_retention().get("accounts", [])
+    leads_by_mode = {m: len(load_leads(m)) for m in MODES}
+
+    async def go() -> dict:
+        async with httpx.AsyncClient(timeout=120) as http:
+            return await briefing_mod.generate(http, company, at_risk, leads_by_mode)
+
+    try:
+        asyncio.run(go())
+        with _lock:
+            _briefing.update(running=False, error=None)
+    except Exception as e:
+        with _lock:
+            _briefing.update(running=False, error=str(e))
+
+
+def run_inbound(payload: dict) -> None:
+    """Score-and-route one inbound lead against the (derived) ICP; log it to the ledger."""
+    company = Company(**load_company())
+
+    async def go():
+        return await Brain().score_inbound(company, payload, icp.icp_summary())
+
+    try:
+        verdict = asyncio.run(go())
+        items = _read_json(INBOUND_FILE, [])
+        item = {
+            **verdict.model_dump(),
+            "id": f"in-{len(items):04d}",
+            "domain": payload.get("domain"),
+            "context": payload.get("context"),
+            "channel": payload.get("channel"),
+            "interactions": payload.get("interactions"),
+            "contact_name": payload.get("contact_name"),
+            "contact_title": payload.get("contact_title"),
+            "against_derived_icp": icp.icp_summary() is not None,
+        }
+        items.insert(0, item)
+        INBOUND_FILE.write_text(json.dumps(items, indent=2, ensure_ascii=False, default=str))
+        ledger.record(
+            kind="inbound",
+            motion="inbound",
+            company=verdict.company_name,
+            domain=payload.get("domain"),
+            contact_title=payload.get("contact_title"),
+            signal_type=f"inbound_{payload.get('channel') or 'lead'}",
+            detail=f"scored {verdict.score}, "
+            + ("prequalified" if verdict.prequalified else "not prequalified")
+            + f", routed '{verdict.route}'"
+            + (f" (segment: {verdict.matched_segment})" if verdict.matched_segment else ""),
+        )
+        with _lock:
+            _inbound.update(running=False, error=None)
+    except Exception as e:
+        with _lock:
+            _inbound.update(running=False, error=str(e))
+
+
+ROUTE_EMOJI = {"hot": "🔥", "qualified": "✅", "nurture": "🌱", "ignore": "🚫"}
+
+
+def _post_slack(digest: dict) -> bool:
+    """Push the digest to a real Slack incoming webhook when one is configured."""
+    if not settings.slack_webhook_url:
+        return False
+    lines = [f"*{digest['headline']}*"]
+    for l in digest["leads"]:
+        lines.append(
+            f"{l['rank']}. {ROUTE_EMOJI.get(l['route'], '•')} *{l['company']}* — "
+            f"{l['score']}/100 · {l['route'].upper()} — {l['comment']}"
+        )
+    try:
+        httpx.post(settings.slack_webhook_url, json={"text": "\n".join(lines)}, timeout=10)
+        return True
+    except Exception:
+        return False
+
+
+def run_inbound_batch() -> None:
+    """Simulate the inbound feed: fabricate a fortnight of incoming leads from the accounts
+    the console already knows, push each through the same score-and-route engine, then
+    notify the sales channel with the ranked digest."""
+    company = Company(**load_company())
+    summary = icp.icp_summary()
+
+    # the simulated feed draws from companies the console already mapped
+    known, seen = [], set()
+    for mode in MODES:
+        for l in load_leads(mode):
+            key = l.get("company_domain") or l.get("company_name")
+            if key and key not in seen:
+                seen.add(key)
+                known.append(
+                    {
+                        "company_name": l.get("company_name"),
+                        "domain": l.get("company_domain"),
+                        "summary": l.get("summary"),
+                    }
+                )
+
+    async def go():
+        brain = Brain()
+        batch = await brain.simulate_inbound(company, known)
+        sem = asyncio.Semaphore(3)
+
+        async def one(sub):
+            if sub.channel not in INBOUND_CHANNELS:
+                sub.channel = "other"
+            async with sem:
+                return sub, await brain.score_inbound(company, sub.model_dump(), summary)
+
+        return await asyncio.gather(*(one(s) for s in batch.leads))
+
+    try:
+        results = asyncio.run(go())
+        items = _read_json(INBOUND_FILE, [])
+        for sub, verdict in sorted(results, key=lambda rv: rv[1].score):  # best ends up on top
+            items.insert(
+                0,
+                {
+                    **verdict.model_dump(),
+                    "id": f"in-{len(items):04d}",
+                    "domain": sub.domain,
+                    "context": sub.context,
+                    "channel": sub.channel,
+                    "interactions": sub.interactions,
+                    "interaction_history": sub.interaction_history,
+                    "contact_name": sub.contact_name,
+                    "contact_title": sub.contact_title,
+                    "simulated": True,
+                    "against_derived_icp": summary is not None,
+                },
+            )
+            ledger.record(
+                kind="inbound",
+                motion="inbound",
+                company=verdict.company_name,
+                domain=sub.domain,
+                contact_title=sub.contact_title,
+                signal_type=f"inbound_{sub.channel}",
+                detail=f"scored {verdict.score}, "
+                + ("prequalified" if verdict.prequalified else "not prequalified")
+                + f", routed '{verdict.route}' (simulated feed)",
+            )
+        INBOUND_FILE.write_text(json.dumps(items, indent=2, ensure_ascii=False, default=str))
+
+        # ranked digest → the sales channel
+        ranked = sorted(results, key=lambda rv: rv[1].score, reverse=True)
+        preq = sum(1 for _, v in ranked if v.prequalified)
+        digest = {
+            "channel": "#sales",
+            "posted_at": datetime.now().isoformat(timespec="seconds"),
+            "headline": f"Inbound feed qualified — {len(ranked)} leads in, {preq} pre-qualified",
+            "leads": [
+                {
+                    "rank": i + 1,
+                    "company": v.company_name,
+                    "score": v.score,
+                    "route": v.route,
+                    "prequalified": v.prequalified,
+                    "comment": v.comment,
+                    "next_action": v.next_action,
+                    "via": sub.channel,
+                }
+                for i, (sub, v) in enumerate(ranked)
+            ],
+        }
+        digest["delivered"] = "webhook" if _post_slack(digest) else "simulated"
+        INBOUND_DIGEST_FILE.write_text(json.dumps(digest, indent=2, ensure_ascii=False))
+        with _lock:
+            _inbound.update(running=False, error=None)
+    except Exception as e:
+        with _lock:
+            _inbound.update(running=False, error=str(e))
 
 
 def _mode_state(mode: str) -> dict:
@@ -389,6 +610,36 @@ class Handler(BaseHTTPRequestHandler):
             if not q:
                 return self._json(400, {"error": "q required"})
             return self._json(200, get_company_images(q))
+        if path == "/api/ledger":
+            rows = ledger.read()
+            return self._json(
+                200,
+                {
+                    "summary": ledger.summary(),
+                    "events": list(reversed(rows))[:150],
+                    "credits": credits.usage(),
+                    "sample_available": SAMPLE_CRM.is_file(),
+                },
+            )
+        if path == "/api/eval":
+            with _lock:
+                state = dict(_eval)
+            return self._json(200, {**state, "report": icp.load_report()})
+        if path == "/api/briefing":
+            with _lock:
+                state = dict(_briefing)
+            return self._json(200, {**state, "briefing": briefing_mod.load()})
+        if path == "/api/inbound":
+            with _lock:
+                state = dict(_inbound)
+            return self._json(
+                200,
+                {
+                    **state,
+                    "leads": _read_json(INBOUND_FILE, []),
+                    "digest": _read_json(INBOUND_DIGEST_FILE, None),
+                },
+            )
         if path.startswith("/out/"):
             target = (ROOT / path.lstrip("/")).resolve()
             if OUT in target.parents and target.is_file():
@@ -476,7 +727,102 @@ class Handler(BaseHTTPRequestHandler):
             for draft in camp.get("emails") or []:
                 draft["sent"] = True
             save_campaign(lead_id, camp)
+            sig = camp.get("signal", {})
+            ledger.record(
+                kind="outreach",
+                motion=camp.get("mode", "outbound"),
+                company=sig.get("company_name", ""),
+                domain=sig.get("company_domain"),
+                signal_type=sig.get("signal_type"),
+                detail="email send simulated from the console",
+            )
             return self._json(200, camp["email"])
+
+        if path == "/api/outcome":
+            # Close the loop: a real-world outcome becomes a labeled datapoint.
+            lead_id, outcome = body.get("lead_id"), body.get("outcome")
+            if outcome not in OUTCOMES:
+                return self._json(400, {"error": f"outcome must be one of {OUTCOMES}"})
+            camp = load_campaign(lead_id) if lead_id else None
+            if not camp:
+                return self._json(400, {"error": "no campaign for this lead"})
+            camp["outcome"] = outcome
+            save_campaign(lead_id, camp)
+            sig = camp.get("signal", {})
+            contact = camp.get("contact") or {}
+            ledger.record(
+                kind="outcome",
+                motion=camp.get("mode", "outbound"),
+                company=sig.get("company_name", ""),
+                domain=sig.get("company_domain"),
+                contact_title=contact.get("job_title"),
+                signal_type=sig.get("signal_type"),
+                outcome=outcome,
+                detail="outcome logged from the console",
+            )
+            return self._json(200, {"ok": True, "outcome": outcome})
+
+        if path == "/api/ledger/seed":
+            if ledger.summary()["seeded"] and not body.get("force"):
+                return self._json(200, {"already": True, **ledger.summary()})
+            raw_csv = body.get("csv")
+            file_src = REAL_CRM if REAL_CRM.is_file() else SAMPLE_CRM
+            source = raw_csv if raw_csv else file_src
+            if not raw_csv and not file_src.is_file():
+                return self._json(400, {"error": "no CSV provided and no sample dataset found"})
+            try:
+                result = crm.import_csv(source)
+            except Exception as e:
+                return self._json(400, {"error": f"import failed: {e}"})
+            return self._json(200, {**result, "sample": not raw_csv and file_src == SAMPLE_CRM})
+
+        if path == "/api/eval/run":
+            if not load_company():
+                return self._json(400, {"error": "set your company first"})
+            n = len(ledger.outcome_rows())
+            if n < icp.MIN_OUTCOME_ROWS:
+                return self._json(
+                    400,
+                    {"error": f"only {n} outcome rows in the ledger — connect the CRM first (it is the seed)"},
+                )
+            with _lock:
+                if _eval["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _eval.update(running=True, error=None)
+            threading.Thread(target=run_eval, daemon=True).start()
+            return self._json(200, {"ok": True})
+
+        if path == "/api/briefing":
+            with _lock:
+                if _briefing["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _briefing.update(running=True, error=None)
+            threading.Thread(target=run_briefing, daemon=True).start()
+            return self._json(200, {"ok": True})
+
+        if path == "/api/inbound/simulate":
+            if not load_company():
+                return self._json(400, {"error": "set your company first"})
+            with _lock:
+                if _inbound["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _inbound.update(running=True, error=None)
+            threading.Thread(target=run_inbound_batch, daemon=True).start()
+            return self._json(200, {"ok": True})
+
+        if path == "/api/inbound":
+            if not load_company():
+                return self._json(400, {"error": "set your company first"})
+            if not body.get("company_name"):
+                return self._json(400, {"error": "company_name required"})
+            if body.get("channel") and body["channel"] not in INBOUND_CHANNELS:
+                return self._json(400, {"error": f"unknown channel: {body['channel']}"})
+            with _lock:
+                if _inbound["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _inbound.update(running=True, error=None)
+            threading.Thread(target=run_inbound, args=(body,), daemon=True).start()
+            return self._json(200, {"ok": True})
 
         self._json(404, {"error": "not found"})
 
