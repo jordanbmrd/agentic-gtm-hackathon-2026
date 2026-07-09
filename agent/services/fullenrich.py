@@ -14,6 +14,7 @@ from typing import Any, Optional
 
 import httpx
 
+from .. import credits
 from ..config import settings
 from ..models import DeciderIdentity, EnrichedContact
 
@@ -32,6 +33,7 @@ class FullEnrichClient:
         timeout_s: int = 180,
     ) -> EnrichedContact:
         """Enrich one decision-maker. Phone number is the top priority, then work email."""
+        credits.spend("fullenrich", settings.fullenrich_cap)  # kill switch — see agent/credits.py
         payload: dict[str, Any] = {
             "name": f"gtm-agent {company_name}",
             "data": [

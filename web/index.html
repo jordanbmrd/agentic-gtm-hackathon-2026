@@ -262,9 +262,10 @@
   .form{margin-top:28px; display:grid; gap:18px}
   .form label{display:block}
   .form .flabel{font-family:var(--body); font-weight:500; font-size:13px; color:var(--text); margin-bottom:8px}
-  .form input,.form textarea{width:100%; background:transparent; border:1px solid var(--input); border-radius:8px; color:var(--text); padding:10px 12px; resize:vertical; transition:border-color .12s,box-shadow .12s}
+  .form input,.form textarea,.form select{width:100%; background:transparent; border:1px solid var(--input); border-radius:8px; color:var(--text); padding:10px 12px; resize:vertical; transition:border-color .12s,box-shadow .12s; font:inherit}
+  .form select option{background:var(--panel); color:var(--text)}
   .form input::placeholder,.form textarea::placeholder{color:var(--dim)}
-  .form input:focus,.form textarea:focus{outline:none; border-color:var(--ring); box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 12%,transparent)}
+  .form input:focus,.form textarea:focus,.form select:focus{outline:none; border-color:var(--ring); box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 12%,transparent)}
   .form textarea{min-height:74px}
   .two{display:grid; grid-template-columns:1fr 1fr; gap:16px}
   .form-actions{display:flex; gap:14px; align-items:center; margin-top:6px}
@@ -290,6 +291,49 @@
   .modal-foot{padding:14px 20px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:12px}
   .sent-note{color:var(--ok); font-family:var(--mono); font-size:12px; display:flex; align-items:center; gap:6px}
 
+  /* briefing + ledger + ICP lab + inbound */
+  .top-right{display:flex; align-items:center; gap:8px; pointer-events:none}
+  .brief-btn{display:inline-flex; align-items:center; gap:7px; height:40px; padding:0 15px; border-radius:999px; cursor:pointer; color:var(--muted); font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; transition:color .15s,background .15s; flex:none}
+  .brief-btn:hover{color:var(--text); background:color-mix(in srgb,var(--panel-2) 80%,transparent)}
+  .brief-btn svg{width:15px; height:15px}
+  @media (max-width:1180px){.brief-btn span{display:none}.brief-btn{padding:0 12px}}
+  .tag.hypo{color:var(--clay); border-color:color-mix(in srgb,var(--clay) 40%,transparent); background:color-mix(in srgb,var(--clay) 10%,transparent)}
+  .tag.hot{color:var(--danger); border-color:color-mix(in srgb,var(--danger) 35%,transparent); background:color-mix(in srgb,var(--danger) 10%,transparent)}
+  .tag.qualified{color:var(--sky); border-color:color-mix(in srgb,var(--sky) 35%,transparent); background:color-mix(in srgb,var(--sky) 10%,transparent)}
+  .tag.nurture{color:var(--amber); border-color:color-mix(in srgb,var(--amber) 35%,transparent); background:color-mix(in srgb,var(--amber) 10%,transparent)}
+  .seg-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px}
+  @media (max-width:1240px){.seg-grid{grid-template-columns:1fr}}
+  .seg-card{border:1px solid var(--line); border-radius:10px; padding:14px 16px; background:var(--panel-2)}
+  .seg-card .snm{font-family:var(--disp); font-weight:600; font-size:14.5px; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+  .seg-card .crit{font-family:var(--mono); font-size:11px; color:var(--muted); margin-top:8px; line-height:1.5}
+  .seg-card .hyp{font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.55}
+  .evt{display:flex; gap:10px; align-items:baseline; padding:9px 2px; border-bottom:1px solid var(--line); font-size:12px}
+  .evt:last-child{border-bottom:0}
+  .evt .ek{font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); min-width:70px; flex:none}
+  .evt .eco{font-weight:500; color:var(--text)}
+  .evt .eout{font-family:var(--mono); font-size:10px; margin-left:auto; white-space:nowrap}
+  .evt .eout.won{color:var(--ok)} .evt .eout.lost{color:var(--danger)} .evt .eout.mid{color:var(--amber)}
+  .hold-row{display:flex; gap:10px; align-items:baseline; padding:9px 2px; border-bottom:1px solid var(--line); font-size:12.5px}
+  .hold-row:last-child{border-bottom:0}
+  .hold-row .hco{font-weight:500; min-width:130px}
+  .hold-row .hwhy{color:var(--dim); font-size:11.5px; flex:1}
+  .hold-row .hres{font-family:var(--mono); font-size:10px; white-space:nowrap}
+  .hold-row.hit .hres{color:var(--ok)} .hold-row.miss .hres{color:var(--danger)}
+  .reveal-cta{border:1px dashed var(--line); border-radius:10px; padding:22px; text-align:center; margin-top:16px}
+  .reveal-cta p{color:var(--muted); margin:0 0 14px; font-size:13px; line-height:1.6}
+
+  /* slack digest mock — the #sales notification */
+  .slack{background:#ffffff; color:#1d1c1d; border:1px solid var(--line); border-radius:10px; padding:14px 16px}
+  .dark .slack{background:#1a1d21; color:#d1d2d3; border-color:#2b2e33}
+  .slack .sh{display:flex; gap:10px; align-items:flex-start}
+  .slack .sav{width:38px; height:38px; border-radius:8px; background:#4A154B; color:#fff; display:flex; align-items:center; justify-content:center; font-family:var(--disp); font-weight:700; font-size:16px; flex:none}
+  .slack .snm{font-weight:700; font-size:14px}
+  .slack .sapp{font-family:var(--mono); font-size:9px; letter-spacing:.04em; background:var(--panel-2); border:1px solid var(--line); border-radius:4px; padding:1px 4px; color:var(--muted); margin-left:6px; vertical-align:1px}
+  .slack .stime{color:var(--muted); font-size:11px; margin-left:8px}
+  .slack .sline{display:flex; gap:9px; padding:7px 0; font-size:13px; line-height:1.45; border-top:1px solid color-mix(in srgb,var(--line) 55%,transparent); align-items:flex-start}
+  .slack .srank{font-family:var(--mono); font-size:11px; color:var(--muted); min-width:16px; padding-top:1px}
+  .slack .semoji{flex:none}
+
   /* scrollbars */
   .stage::-webkit-scrollbar,.contacts::-webkit-scrollbar,.mp-body::-webkit-scrollbar{width:10px}
   .stage::-webkit-scrollbar-thumb,.contacts::-webkit-scrollbar-thumb,.mp-body::-webkit-scrollbar-thumb{background:var(--line); border-radius:999px; border:3px solid var(--background)}
@@ -304,10 +348,16 @@
 <header class="topbar">
   <div class="brand-pill glass"><span class="dot"></span><h1>GTM Console</h1></div>
   <nav class="seg glass" id="seg" style="display:none" aria-label="GTM motion"></nav>
-  <button class="theme-toggle glass" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark">
-    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-  </button>
+  <div class="top-right">
+    <button class="brief-btn glass" onclick="openBriefing()" title="Morning signal briefing — Gradium">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" opacity=".6"/></svg>
+      <span>Briefing</span>
+    </button>
+    <button class="theme-toggle glass" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark">
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
 </header>
 <div class="shell">
   <aside class="rail"><div id="rail-body"></div></aside>
@@ -338,8 +388,8 @@ const EXAMPLE = {
   contact_email:'partnerships@anthropic.com'
 };
 
-/* The two GTM motions the console runs — each its own section. */
-const MODES = ['outbound','partnerships','retention'];
+/* The GTM motions the console runs — four agents + the ledger that closes the loop. */
+const MODES = ['outbound','partnerships','inbound','retention','ledger'];
 const MODE_META = {
   outbound:{tab:'Outbound clients', sub:'Accounts that could buy',
     leadWord:'Sales leads', find:'Find sales leads', leadKind:'sales lead',
@@ -349,7 +399,9 @@ const MODE_META = {
     leadWord:'Warm leads', find:'Find warm leads', leadKind:'warm lead',
     angle:'Partnership angle', page:'Landing page', decider:'decision-maker',
     ctaPage:'a co-branded landing page', build:'partnership'},
+  inbound:{tab:'Inbound', sub:'Score & route incoming leads'},
   retention:{tab:'Retention', sub:'Customers at risk'},
+  ledger:{tab:'Ledger · ICP', sub:'Outcomes & holdout eval'},
 };
 const emptyMode = ()=>({finding:false, find_error:null, leads:[]});
 
@@ -363,6 +415,17 @@ let poll = null;
 let modePicked = false;
 let RET = {loaded:false, ready:false, is_sample:false, note:'', accounts:[]};  // retention (churn) state
 let retSel = null;       // selected at-risk account id
+let INB = {loaded:false, running:false, error:null, leads:[], digest:null};  // inbound desk state
+let inbSel = null;       // selected inbound lead id
+let inbForm = false;     // show the "score new lead" form
+let inbPoll = null;
+let LED = {loaded:false, summary:null, events:[], credits:{}, sample_available:false};  // outcome ledger
+let EVAL = {running:false, error:null, report:null};  // ICP lab (70/30 holdout)
+let revealed = false;    // holdout reveal — the stage moment
+let evalPoll = null;
+let BRIEF = {running:false, error:null, briefing:null};  // morning briefing (Gradium)
+let briefOpen = false;
+let briefPoll = null;
 const audioEl = document.getElementById('audio');
 
 function cur(){ return STATE.modes[activeMode] || emptyMode(); }
@@ -383,7 +446,13 @@ async function refresh(){
   if(!busy && poll){ clearInterval(poll); poll = null; }
 }
 
-function switchMode(m){ if(m===activeMode) return; activeMode=m; marketOpen=false; audioEl.pause(); if(m==='retention' && !RET.loaded) loadRetention(); render(); }
+function switchMode(m){
+  if(m===activeMode) return; activeMode=m; marketOpen=false; audioEl.pause();
+  if(m==='retention' && !RET.loaded) loadRetention();
+  if(m==='inbound' && !INB.loaded) loadInbound();
+  if(m==='ledger') loadLedger();
+  render();
+}
 
 /* ---------- actions ---------- */
 async function saveCompany(ev){
@@ -427,6 +496,136 @@ async function sendEmail(id){
 }
 function selectLead(id){ selected[activeMode]=id; audioEl.pause(); render(); }
 
+/* ---------- the loop: outcomes, ledger, ICP lab ---------- */
+async function logOutcome(id, outcome){
+  const res = await fetch('/api/outcome',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lead_id:id, outcome})});
+  if(res.ok){
+    const l = curLeads().find(x=>x.lead_id===id);
+    if(l && l.campaign) l.campaign.outcome = outcome;
+    render(); loadLedger();
+  }
+}
+async function loadLedger(){
+  try{
+    const [led, ev] = await Promise.all([fetch('/api/ledger'), fetch('/api/eval')]);
+    LED = {...(await led.json()), loaded:true};
+    const e = await ev.json();
+    EVAL = {running:e.running, error:e.error, report:e.report};
+  }catch(err){ LED = {...LED, loaded:true}; }
+  if(activeMode==='ledger') render(); else renderSeg();
+  if(EVAL.running && !evalPoll){ evalPoll = setInterval(loadLedger, 3000); }
+  if(!EVAL.running && evalPoll){ clearInterval(evalPoll); evalPoll = null; }
+}
+async function seedLedger(){
+  LED.seedError = null;
+  const res = await fetch('/api/ledger/seed',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(res.ok){ await loadLedger(); return; }
+  try{ LED.seedError = (await res.json()).error; }catch(e){ LED.seedError = 'import failed'; }
+  render();
+}
+async function runEval(){
+  EVAL.error = null;
+  const res = await fetch('/api/eval/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!res.ok){ try{ EVAL.error = (await res.json()).error; }catch(e){} render(); return; }
+  EVAL.running = true; revealed = false; render();
+  if(!evalPoll) evalPoll = setInterval(loadLedger, 3000);
+}
+function reveal(){ revealed = true; render(); }
+
+/* ---------- inbound desk ---------- */
+let inbSimulating = false;  // a feed run is in flight → open the #sales digest when it lands
+async function loadInbound(){
+  try{
+    const d = await (await fetch('/api/inbound')).json();
+    INB = {loaded:true, running:!!d.running, error:d.error, leads:d.leads||[], digest:d.digest||null};
+    if(!inbSel && INB.leads.length) inbSel = INB.leads[0].id;
+  }catch(e){ INB = {loaded:true, running:false, error:String(e), leads:[], digest:null}; }
+  if(activeMode==='inbound') render(); else renderSeg();
+  if(INB.running && !inbPoll){ inbPoll = setInterval(loadInbound, 2500); }
+  if(!INB.running && inbPoll){
+    clearInterval(inbPoll); inbPoll = null; inbSel = INB.leads.length?INB.leads[0].id:null;
+    if(inbSimulating){ inbSimulating = false; if(!INB.error && INB.digest) openDigest(); }
+  }
+}
+async function simulateInbound(){
+  await fetch('/api/inbound/simulate',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  INB.running = true; inbSimulating = true; inbForm = false; render();
+  if(!inbPoll) inbPoll = setInterval(loadInbound, 2500);
+}
+async function scoreInbound(ev){
+  ev.preventDefault();
+  const f = ev.target;
+  const payload = {
+    company_name:f.company_name.value.trim(), domain:f.domain.value.trim(),
+    channel:f.channel.value, interactions:parseInt(f.interactions.value,10)||0,
+    contact_name:f.contact_name.value.trim(), contact_title:f.contact_title.value.trim(),
+    context:f.context.value.trim()};
+  if(!payload.company_name) return;
+  await fetch('/api/inbound',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  INB.running = true; inbForm = false; render();
+  if(!inbPoll) inbPoll = setInterval(loadInbound, 2500);
+}
+function selectInb(id){ inbSel = id; inbForm = false; render(); }
+function fillInbExample(){
+  const f = document.getElementById('inbform'); if(!f) return;
+  f.company_name.value = 'TalentScale';
+  f.domain.value = 'talentscale.be';
+  f.channel.value = 'signal_landing';
+  f.interactions.value = 3;
+  f.contact_name.value = 'Lotte Vermeulen';
+  f.contact_title.value = 'Head of Sales';
+  f.context.value = 'Form fill on the "hiring SDRs" signal page: "Saw your post on signal-based prospecting. We are a 35-person HR-tech SaaS in Ghent, just raised our seed, hiring 2 SDRs — can this replace cold lists? Would love a demo this week." Previously opened 2 newsletters and downloaded the outbound playbook.';
+}
+
+/* ---------- morning briefing (Gradium) ---------- */
+function openBriefing(){ briefOpen = true; renderBriefing(); loadBriefing(); }
+async function loadBriefing(){
+  try{
+    const d = await (await fetch('/api/briefing')).json();
+    BRIEF = {running:!!d.running, error:d.error, briefing:d.briefing};
+  }catch(e){ BRIEF = {running:false, error:String(e), briefing:null}; }
+  if(briefOpen) renderBriefing();
+  if(BRIEF.running && !briefPoll){ briefPoll = setInterval(loadBriefing, 2500); }
+  if(!BRIEF.running && briefPoll){ clearInterval(briefPoll); briefPoll = null; }
+}
+async function genBriefing(){
+  await fetch('/api/briefing',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  BRIEF.running = true; renderBriefing();
+  if(!briefPoll) briefPoll = setInterval(loadBriefing, 2500);
+}
+function renderBriefing(){
+  if(!briefOpen) return;
+  const b = BRIEF.briefing;
+  let body;
+  if(BRIEF.running){
+    body = `<div style="display:flex;align-items:center;gap:12px;color:var(--muted);padding:8px 0">
+      <span class="spin" style="color:var(--amber)"></span>Claude is reading overnight signals & the churn radar; Gradium voices it…</div>
+      <p class="prose" style="font-size:12.5px">Takes ~30-60 seconds.</p>`;
+  }else if(b){
+    body = `
+      <div style="font-family:var(--disp);font-weight:600;font-size:19px;letter-spacing:-.015em;line-height:1.3">${esc(b.headline||'')}</div>
+      ${b.audio?`<audio controls src="${esc(b.audio)}" style="width:100%;margin-top:16px"></audio>`:`<p class="prose" style="font-size:12px">audio unavailable — script below</p>`}
+      <div style="margin-top:16px">${(b.highlights||[]).map(h=>`<div class="evt"><span class="ek">●</span><span>${esc(h)}</span></div>`).join('')}</div>
+      <details class="vm"><summary>Full script</summary><p>${esc(b.script||'')}</p></details>
+      ${BRIEF.error?`<div class="errbox">${esc(BRIEF.error)}</div>`:''}`;
+  }else{
+    body = `<p class="prose" style="margin-top:0">Your spoken start-of-day: <b>which accounts moved overnight, and why</b> — new signals, churn risks, the one priority for today. Claude writes it from the live Sillage feed; Gradium voices it. For the founder who has no time to read dashboards.</p>
+      ${BRIEF.error?`<div class="errbox">${esc(BRIEF.error)}</div>`:''}
+      <button class="btn" style="margin-top:14px" onclick="genBriefing()">☀ Generate today's briefing</button>`;
+  }
+  document.getElementById('modal-root').innerHTML = `
+    <div class="overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-head"><div class="t">Morning signal briefing · Gradium</div><button class="x" onclick="closeModal()">×</button></div>
+        <div class="mail">${body}</div>
+        <div class="modal-foot">
+          ${b&&!BRIEF.running?`<button class="btn sm ghost" onclick="genBriefing()">⟳ Regenerate</button>`:''}
+          <button class="btn sm ghost" onclick="closeModal()">Close</button>
+        </div>
+      </div>
+    </div>`;
+}
+
 /* ---------- render ---------- */
 function render(){
   renderSeg();
@@ -434,6 +633,8 @@ function render(){
   const stage = document.getElementById('stage');
   if(!STATE.company || editing){ stage.innerHTML = companyForm(); wireForm(); return; }
   if(activeMode==='retention'){ renderRetentionStage(stage); return; }
+  if(activeMode==='inbound'){ renderInboundStage(stage); return; }
+  if(activeMode==='ledger'){ renderLedgerStage(stage); return; }
   const m = cur(), selId = selected[activeMode];
   if(selId){ const l = m.leads.find(x=>x.lead_id===selId); if(l){ renderLead(stage,l); return; } }
   if(m.finding){ stage.innerHTML = findingView(); return; }
@@ -446,7 +647,11 @@ function renderSeg(){
   if(!STATE.company){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display='';
   el.innerHTML = MODES.map(m=>{
-    const md = MODE_META[m], n = m==='retention' ? ((RET.accounts&&RET.accounts.length)||0) : ((STATE.modes[m]&&STATE.modes[m].leads.length)||0);
+    const md = MODE_META[m];
+    const n = m==='retention' ? ((RET.accounts&&RET.accounts.length)||0)
+            : m==='inbound' ? (INB.leads.length||0)
+            : m==='ledger' ? ((LED.summary&&LED.summary.total)||0)
+            : ((STATE.modes[m]&&STATE.modes[m].leads.length)||0);
     return `<button class="${m===activeMode?'active':''}" onclick="switchMode('${m}')" title="${esc(md.sub)}">${esc(md.tab)}${n?`<span class="cnt">${n}</span>`:''}</button>`;
   }).join('');
 }
@@ -461,6 +666,8 @@ function renderRail(){
   const el = document.getElementById('rail-body');
   if(!STATE.company){ el.innerHTML=''; return; }
   if(activeMode==='retention'){ el.innerHTML = retentionRail(); return; }
+  if(activeMode==='inbound'){ el.innerHTML = inboundRail(); return; }
+  if(activeMode==='ledger'){ el.innerHTML = ledgerRail(); return; }
   const c = STATE.company, m = cur(), md = meta();
   const outbound = activeMode==='outbound';
 
@@ -694,7 +901,18 @@ function builtPanels(l){
     ${vs&&vs.voicemail_variant?`<details class="vm"><summary>Voicemail variant</summary><p>${esc(vs.voicemail_variant)}</p></details>`:''}
   </section>`;
 
-  return contact + landing + voice;
+  const oc = c.outcome;
+  const chip = (o,label)=>`<button class="btn sm ${oc===o?'':'ghost'}" ${oc?'disabled':''} onclick="logOutcome('${l.lead_id}','${o}')">${label}</button>`;
+  const outcomePanel = `<section class="panel"><h3><span class="n">05</span> Outcome — the ledger learns</h3>
+    ${oc
+      ?`<p class="prose" style="margin-top:0">Logged <b>${fmtType(oc)}</b> — this experiment is now a labeled datapoint. The next ICP re-derivation trains on it.</p>`
+      :`<p class="prose" style="margin-top:0">What actually happened? Each outreach is an experiment; the outcome is its label.</p>`}
+    <div class="row" style="flex-wrap:wrap;margin-top:12px">
+      ${chip('reply','↩ Replied')}${chip('meeting','📅 Meeting')}${chip('closed_won','✓ Closed won')}${chip('closed_lost','✕ Closed lost')}
+    </div>
+  </section>`;
+
+  return contact + landing + voice + outcomePanel;
 }
 
 /* email modal */
@@ -718,7 +936,7 @@ function openEmail(id){
       </div>
     </div>`;
 }
-function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+function closeModal(){ briefOpen=false; document.getElementById('modal-root').innerHTML=''; }
 
 /* audio */
 function wireAudio(l){
@@ -833,6 +1051,316 @@ function renderRetentionDetail(stage, a){
   requestAnimationFrame(()=>{const el=document.getElementById('gaugeArc'); if(el){el.style.transition='stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)'; el.style.strokeDashoffset=off;}});
 }
 
+/* ---------- inbound desk ---------- */
+const ROUTE_TAG = {hot:'hot', qualified:'qualified', nurture:'nurture', ignore:''};
+/* the channels our inbound strategy runs — mirrored in agent/models.py */
+const CHANNELS = [
+  ['signal_landing','Signal landing page'],
+  ['newsletter','Newsletter (signal cohort)'],
+  ['geo','GEO — AI answer engines'],
+  ['seo','SEO — organic search'],
+  ['lead_magnet','Lead magnet'],
+  ['content','Content / social post'],
+  ['other','Other'],
+];
+const channelLabel = k => (CHANNELS.find(c=>c[0]===k)||[,k])[1] || '';
+
+function inboundRail(){
+  const list = INB.leads.map(l=>`
+    <button class="contact ${l.id===inbSel&&!inbForm?'active':''}" onclick="selectInb('${l.id}')">
+      <div class="co"><span>${esc(l.company_name)}</span><span class="sc">${l.score??'--'}</span></div>
+      <div class="meta"><span class="tag ${ROUTE_TAG[l.route]||''}">${esc(l.route||'')}</span>${l.channel?`<span class="tag">${esc(channelLabel(l.channel))}</span>`:''}${l.simulated?`<span class="state-chip">feed</span>`:''}${l.matched_segment?`<span class="state-chip">◆ segment</span>`:''}</div>
+    </button>`).join('');
+  return `
+    <div class="co-card">
+      <div class="lbl">Inbound desk</div>
+      <div class="nm">Score &amp; route</div>
+      <div class="de">The feed hands every incoming lead to the agent — judged against the ${EVAL.report?'<b>ledger-derived ICP</b>':'declared ICP (run the holdout to derive one)'}, ranked digest posted to #sales.</div>
+    </div>
+    <div class="find-wrap">
+      <button class="btn" onclick="simulateInbound()" ${INB.running?'disabled':''}>${INB.running?'<span class="spin"></span> Qualifying…':'⚡ Simulate inbound feed'}</button>
+      <button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="inbForm=true;inbSel=null;render()" ${INB.running?'disabled':''}>＋ Score one manually</button>
+      ${INB.digest?`<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="openDigest()">📣 #sales notification</button>`:''}
+    </div>
+    <div class="rail-label"><span>Scored leads</span><span>${INB.leads.length||''}</span></div>
+    <div class="contacts">${INB.loaded ? (list || `<div style="padding:14px 12px;color:var(--dim);font-size:12px">No inbound leads scored yet.</div>`) : `<div style="padding:14px 12px;color:var(--dim);font-size:12px">Loading…</div>`}</div>`;
+}
+
+function renderInboundStage(stage){
+  if(!INB.loaded){
+    stage.innerHTML = `<div class="empty"><div class="spin" style="width:26px;height:26px;color:var(--clay)"></div><div class="big">Loading the inbound desk…</div></div>`;
+    return;
+  }
+  if(INB.running){
+    stage.innerHTML = `<div class="empty"><div class="spin" style="width:26px;height:26px;color:var(--clay)"></div>
+      <div class="big">${inbSimulating?'Qualifying the inbound feed…':'Scoring the inbound lead…'}</div>
+      <div>${inbSimulating
+        ?'Claude pulls two weeks of incoming leads, then scores, pre-qualifies and routes each one. The ranked digest posts to #sales when done. ~1–2 minutes.'
+        :`Claude is judging ICP fit${EVAL.report?' against the ledger-derived segments':''}, channel intent and interaction history. ~10-20 seconds.`}</div></div>`;
+    return;
+  }
+  const sel = INB.leads.find(x=>x.id===inbSel);
+  if(inbForm){ stage.innerHTML = inboundForm(); return; }
+  if(!sel){
+    if(INB.leads.length){ inbSel = INB.leads[0].id; return renderInboundStage(stage); }
+    stage.innerHTML = inboundEmpty(); return;
+  }
+  renderInboundDetail(stage, sel);
+}
+
+function inboundEmpty(){
+  return `<div class="empty">
+    <div class="big">The inbound desk runs itself</div>
+    <div style="max-width:540px">Your inbound channels — signal landing pages, newsletter cohorts, GEO, SEO, lead magnets, content — hand every incoming lead to the agent. It scores ICP fit weighted by channel and interaction history, pre-qualifies with a comment, routes it, and posts the ranked digest to <b>#sales</b>. No manual triage.</div>
+    <div class="row">
+      <button class="btn sm" onclick="simulateInbound()">⚡ Simulate the inbound feed</button>
+      <button class="btn sm ghost" onclick="inbForm=true;render()">＋ Score one manually</button>
+    </div>
+    ${INB.error?`<div class="errbox">${esc(INB.error)}</div>`:''}
+  </div>`;
+}
+
+function inboundForm(){
+  return `<div class="center">
+    <div class="eyebrow">Inbound · score, pre-qualify &amp; route</div>
+    <h2>Qualify an incoming lead</h2>
+    <p class="lede">Paste what came in — a form fill, an email reply, a DM. The agent scores ICP fit ${EVAL.report?'against the <b>segments the ledger derived from real outcomes</b>':'against your declared ICP'}, weighted by the <b>channel</b> it arrived through and the <b>interaction history</b> — then pre-qualifies it with a comment and routes it (hot / qualified / nurture / ignore).</p>
+    <form class="form" id="inbform" onsubmit="scoreInbound(event)">
+      <div class="two">
+        <label><div class="flabel">Company name</div><input name="company_name" placeholder="TalentScale" required></label>
+        <label><div class="flabel">Domain</div><input name="domain" placeholder="talentscale.be"></label>
+      </div>
+      <div class="two">
+        <label><div class="flabel">Inbound channel</div>
+          <select name="channel">${CHANNELS.map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+        <label><div class="flabel">Prior interactions (contact or company)</div><input name="interactions" type="number" min="0" value="1" placeholder="1"></label>
+      </div>
+      <div class="two">
+        <label><div class="flabel">Contact name</div><input name="contact_name" placeholder="Lotte Vermeulen"></label>
+        <label><div class="flabel">Contact title</div><input name="contact_title" placeholder="Head of Sales"></label>
+      </div>
+      <label><div class="flabel">What came in</div><textarea name="context" rows="5" placeholder="The inbound message, form submission, or context…" required></textarea></label>
+      <div class="form-actions">
+        <button class="btn" type="submit">Score &amp; route →</button>
+        <button class="quickfill" type="button" onclick="fillInbExample()">Use example</button>
+        ${INB.leads.length?`<button class="quickfill" type="button" onclick="inbForm=false;inbSel=INB.leads[0].id;render()">Cancel</button>`:''}
+      </div>
+      ${INB.error?`<div class="errbox">${esc(INB.error)}</div>`:''}
+    </form>
+  </div>`;
+}
+
+function renderInboundDetail(stage, l){
+  const score=l.score||0, circ=2*Math.PI*46, off=circ*(1-score/100);
+  const routeColor = l.route==='hot'?'var(--danger)':l.route==='qualified'?'var(--sky)':l.route==='nurture'?'var(--amber)':'var(--dim)';
+  const hasPreq = typeof l.prequalified === 'boolean';  // older rows predate step 2
+  const attrs = [
+    l.channel?field('Channel', esc(channelLabel(l.channel))):'',
+    (l.interactions!=null&&l.interactions!=='')?field('Interactions', esc(String(l.interactions))):'',
+    l.contact_name?field('Contact', esc(l.contact_name)):'',
+    l.contact_title?field('Title', esc(l.contact_title)):'',
+  ].join('');
+  stage.innerHTML = `
+    <div class="head">
+      <div>
+        <div class="eyebrow">inbound lead${l.channel?` · via ${esc(channelLabel(l.channel))}`:''} · scored against ${l.against_derived_icp?'the ledger-derived ICP':'the declared ICP'}</div>
+        <h2>${esc(l.company_name)}</h2>
+        <div class="dom">${esc(l.domain||'')}</div>
+      </div>
+      <div class="urgency ${l.route==='hot'?'now':''}" style="color:${routeColor}">${l.route==='hot'?'▲ ':''}${esc(l.route||'')}</div>
+    </div>
+    <div class="grid">
+      <section class="panel">
+        <h3><span class="n">01</span> Step 1 · Inbound score — Claude's verdict</h3>
+        <div class="signal-top">
+          <div class="gauge"><svg width="104" height="104" viewBox="0 0 104 104">
+            <circle cx="52" cy="52" r="46" fill="none" stroke="var(--line)" stroke-width="6"/>
+            <circle cx="52" cy="52" r="46" fill="none" stroke="${routeColor}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" id="gaugeArc"/>
+          </svg><div class="val"><b>${score}</b><span>fit</span></div></div>
+          <div>
+            <div class="type">route: ${esc(l.route||'')}</div>
+            ${l.matched_segment?`<div class="angle-lead">Matches segment: ${esc(l.matched_segment)}</div>`:`<div class="angle-lead">No derived segment matched</div>`}
+          </div>
+        </div>
+        ${attrs?`<div class="fields" style="margin-top:16px">${attrs}</div>`:''}
+        <p class="prose">${esc(l.reasons||'')}</p>
+        ${l.context?`<div class="divide"></div><div class="kicker">What came in</div><p class="prose" style="margin-top:0;font-size:12.5px">“${esc(l.context)}”</p>`:''}
+        ${(l.interaction_history&&l.interaction_history.length)?`<div class="divide"></div><div class="kicker">Interaction history — last 2 weeks</div>${l.interaction_history.map(h=>`<div class="evt"><span class="ek">touch</span><span>${esc(h)}</span></div>`).join('')}`:''}
+      </section>
+      <div style="display:grid;gap:20px">
+        ${hasPreq?`<section class="panel"><h3><span class="n">02</span> Step 2 · Pre-qualification
+            <span class="tag ${l.prequalified?'low':'high'}" style="margin-left:auto">${l.prequalified?'✓ pre-qualified':'✕ not qualified'}</span></h3>
+          <p class="prose" style="margin-top:0">${esc(l.comment||'')}</p></section>`:''}
+        <section class="panel"><h3><span class="n">${hasPreq?'03':'02'}</span> Next action</h3>
+          <div class="save-play"><p class="prose">${esc(l.next_action||'')}</p></div></section>
+        <section class="panel"><h3><span class="n">${hasPreq?'04':'03'}</span> The loop</h3>
+          <p class="prose" style="margin-top:0;font-size:12.5px">This lead is now a row in the outcome ledger. When it converts (or doesn't), the ICP re-derivation learns from it — inbound and outbound feed the same loop.</p></section>
+      </div>
+    </div>`;
+  requestAnimationFrame(()=>{const a=document.getElementById('gaugeArc'); if(a){a.style.transition='stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)'; a.style.strokeDashoffset=off;}});
+}
+
+/* the #sales notification — Slack-style ranked digest of the qualified feed */
+const ROUTE_EMOJI = {hot:'🔥', qualified:'✅', nurture:'🌱', ignore:'🚫'};
+function openDigest(){
+  const d = INB.digest; if(!d) return;
+  const rows = (d.leads||[]).map(l=>`
+    <div class="sline">
+      <span class="srank">${l.rank}.</span><span class="semoji">${ROUTE_EMOJI[l.route]||'•'}</span>
+      <div style="flex:1">
+        <b>${esc(l.company)}</b> — <span style="font-family:var(--mono);font-size:12px">${l.score}/100</span> · <b style="font-size:11.5px;letter-spacing:.03em">${esc((l.route||'').toUpperCase())}</b> <span class="tag" style="margin-left:6px">${esc(channelLabel(l.via))}</span>
+        <div style="color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5">${esc(l.comment||'')}</div>
+        ${l.route==='hot'?`<div style="font-size:12px;margin-top:3px">→ ${esc(l.next_action||'')}</div>`:''}
+      </div>
+    </div>`).join('');
+  document.getElementById('modal-root').innerHTML = `
+    <div class="overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-head"><div class="t">Slack · ${esc(d.channel||'#sales')} · ${d.delivered==='webhook'?'✓ delivered':'simulated'}</div><button class="x" onclick="closeModal()">×</button></div>
+        <div class="mail">
+          <div class="slack">
+            <div class="sh">
+              <div class="sav">G</div>
+              <div>
+                <span class="snm">GTM Agent</span><span class="sapp">APP</span><span class="stime">${esc((d.posted_at||'').replace('T',' '))}</span>
+                <div style="font-weight:700;margin-top:3px">📥 ${esc(d.headline||'')}</div>
+              </div>
+            </div>
+            <div style="margin-top:10px">${rows}</div>
+          </div>
+          ${d.delivered!=='webhook'?`<p class="prose" style="font-size:11.5px;margin:12px 0 0">Simulated — set <span style="font-family:var(--mono)">SLACK_WEBHOOK_URL</span> in .env to post this to a real channel.</p>`:''}
+        </div>
+        <div class="modal-foot"><button class="btn sm ghost" onclick="closeModal()">Close</button></div>
+      </div>
+    </div>`;
+}
+
+/* ---------- outcome ledger + ICP lab ---------- */
+function ledgerRail(){
+  const s = LED.summary || {};
+  const credits = LED.credits || {};
+  const creditLine = Object.keys(credits).length
+    ? Object.entries(credits).map(([k,v])=>`${k} ${v}`).join(' · ')
+    : 'no credits burned yet';
+  const events = (LED.events||[]).slice(0,40).map(e=>{
+    const out = e.outcome ? `<span class="eout ${e.outcome==='closed_won'?'won':e.outcome==='closed_lost'?'lost':'mid'}">${fmtType(e.outcome)}</span>` : '';
+    return `<div class="evt"><span class="ek">${esc(e.kind)}</span><span class="eco">${esc(e.company||'')}</span>${out}</div>`;
+  }).join('');
+  return `
+    <div class="co-card">
+      <div class="lbl">Outcome ledger</div>
+      <div class="nm">One table. Every agent writes to it.</div>
+      <div class="de">${s.total||0} rows · ${s.wins||0} wins · ${s.losses||0} losses — contact PII pseudonymized at import.</div>
+    </div>
+    ${!s.seeded ? `<div class="find-wrap"><button class="btn" onclick="seedLedger()">⇪ Connect CRM${LED.sample_available?' (sample export)':''}</button></div>` : ''}
+    <div class="rail-label"><span>Recent experiments</span><span>${s.total||''}</span></div>
+    <div class="contacts" style="padding:0 20px 8px">${events || `<div style="padding:14px 0;color:var(--dim);font-size:12px">Empty. The CRM is the seed — connect it.</div>`}</div>
+    <div class="rail-label" style="border-top:1px solid var(--line);padding-top:10px"><span class="lg">Credit guard</span></div>
+    <div style="padding:0 20px 14px;font-family:var(--mono);font-size:10.5px;color:var(--dim)">${esc(creditLine)}</div>`;
+}
+
+function renderLedgerStage(stage){
+  if(!LED.loaded){
+    stage.innerHTML = `<div class="empty"><div class="spin" style="width:26px;height:26px;color:var(--clay)"></div><div class="big">Reading the ledger…</div></div>`;
+    return;
+  }
+  const s = LED.summary || {};
+  if(!s.total){
+    stage.innerHTML = `<div class="empty">
+      <div class="big">The ledger is the wedge</div>
+      <div style="max-width:520px">Everyone automates outreach. Nobody treats each outreach as an <b>experiment</b>. Connect the CRM: closed-won / closed-lost history seeds the ledger — real outcome rows before the first agent even runs. No cold start.</div>
+      <button class="btn sm" onclick="seedLedger()">⇪ Import CRM${LED.sample_available?' (HubSpot-format sample)':''}</button>
+      ${!LED.sample_available?`<div style="font-family:var(--mono);font-size:11px;color:var(--dim)">No dataset found — drop a HubSpot CSV export at <b>data/crm.csv</b> (or restore <b>data/crm_sample.csv</b>), then click again.</div>`:''}
+      ${LED.seedError?`<div class="errbox">${esc(LED.seedError)}</div>`:''}
+    </div>`;
+    return;
+  }
+  const rep = EVAL.report;
+  const strip = `<div class="risk-strip">
+    <div class="risk-stat"><div class="n">${s.total}</div><div class="l">Ledger rows</div></div>
+    <div class="risk-stat low"><div class="n">${s.wins}</div><div class="l">Closed won</div></div>
+    <div class="risk-stat high"><div class="n">${s.losses}</div><div class="l">Closed lost</div></div>
+    <div class="risk-stat medium"><div class="n">${(s.replies||0)+(s.meetings||0)}</div><div class="l">Replies + meetings</div></div>
+    <div class="risk-stat"><div class="n">${(s.by_motion&&((s.by_motion.outbound||0)+(s.by_motion.partnerships||0)+(s.by_motion.inbound||0)))||0}</div><div class="l">Agent experiments</div></div>
+  </div>`;
+
+  let lab;
+  if(EVAL.running){
+    lab = `<section class="panel"><h3><span class="n">02</span> ICP lab — 70/30 holdout</h3>
+      <div style="display:flex;align-items:center;gap:12px;color:var(--muted)"><span class="spin" style="color:var(--amber)"></span>Claude is re-deriving the ICP from the 70% train split, then predicting the held-out 30% blind…</div>
+      <p class="prose" style="font-size:12.5px">Two model passes — about a minute. The held-out outcomes stay hidden until you reveal them.</p></section>`;
+  }else if(!rep){
+    lab = `<section class="panel"><h3><span class="n">02</span> ICP lab — 70/30 holdout</h3>
+      <p class="prose" style="margin-top:0">The falsifiable claim: split the CRM's real outcomes 70/30, let the system <b>re-derive the ICP from the 70%</b> — candidate segments, each with its n, plus a novel hypothetical segment — then reveal the held-out 30% it never saw. Counts, not p-values.</p>
+      ${EVAL.error?`<div class="errbox">${esc(EVAL.error)}</div>`:''}
+      <button class="btn" style="margin-top:14px" onclick="runEval()">▶ Run the holdout eval</button></section>`;
+  }else{
+    const r = rep.report||{};
+    const segs = (r.segments||[]).map(sg=>`
+      <div class="seg-card">
+        <div class="snm">${esc(sg.name)} <span class="tag ${sg.kind==='hypothetical'?'hypo':''}">${esc(sg.kind)}</span><span class="tag">n=${sg.supporting_n}</span></div>
+        <div class="crit">${esc(sg.criteria)}</div>
+        <div class="hyp">${esc(sg.hypothesis)}</div>
+      </div>`).join('');
+    const anti = (r.anti_patterns||[]).map(a=>`<div class="evt"><span class="ek" style="color:var(--danger)">avoid</span><span>${esc(a)}</span></div>`).join('');
+    let holdBlock;
+    if(!revealed){
+      holdBlock = `<div class="reveal-cta">
+        <p><b>${rep.holdout_n} accounts were held out</b> — the system never saw their outcomes. It has already made its blind predictions. Ready?</p>
+        <button class="btn" style="max-width:320px;margin:0 auto" onclick="reveal()">⚡ Reveal the held-out 30%</button>
+      </div>`;
+    }else{
+      const c = rep.counts||{};
+      const rows = (rep.holdout||[]).map(h=>`
+        <div class="hold-row ${h.hit?'hit':'miss'}">
+          <span class="hco">${esc(h.company)}</span>
+          <span class="hwhy">${esc(h.why||'')}</span>
+          <span class="hres">${h.predicted_convert?'flagged':'excluded'} → ${h.actual==='closed_won'?'WON':'LOST'} ${h.hit?'✓':'✗'}</span>
+        </div>`).join('');
+      holdBlock = `
+        <div class="risk-strip" style="margin:18px 0 6px">
+          <div class="risk-stat low"><div class="n">${c.wins_flagged}/${c.wins_hidden}</div><div class="l">Hidden wins flagged</div></div>
+          <div class="risk-stat low"><div class="n">${c.losses_excluded}/${c.losses_hidden}</div><div class="l">Hidden losses excluded</div></div>
+          <div class="risk-stat"><div class="n">${rep.train_n}</div><div class="l">Train rows (70%)</div></div>
+          <div class="risk-stat"><div class="n">${rep.holdout_n}</div><div class="l">Held out (30%)</div></div>
+        </div>
+        <p class="prose" style="font-size:12.5px">${esc(rep.summary_line||'')}</p>
+        <div style="margin-top:8px">${rows}</div>`;
+    }
+    lab = `<section class="panel"><h3><span class="n">02</span> ICP lab — 70/30 holdout <span class="reasoned">◆ derived from ${rep.train_n} real outcomes</span></h3>
+      <p class="prose" style="margin-top:0">${esc(r.derived_icp||'')}</p>
+      <div class="seg-grid">${segs}</div>
+      ${anti?`<div class="divide"></div><div class="kicker">Anti-patterns — stop spending credits here</div>${anti}`:''}
+      ${r.caveat?`<div class="divide"></div><p class="prose" style="margin-top:0;font-size:12px;color:var(--dim)">${esc(r.caveat)}</p>`:''}
+      ${holdBlock}
+      <div class="row" style="margin-top:16px"><button class="btn sm ghost" onclick="runEval()">⟳ Re-run eval</button></div>
+    </section>`;
+  }
+
+  const eventsPanel = `<section class="panel"><h3><span class="n">01</span> The loop, live</h3>
+    <p class="prose" style="margin-top:0;font-size:12.5px">Outbound, partnerships, inbound and retention all write here: campaigns drafted, outcomes logged. The eval reads it and rewrites <b>who</b> to contact, <b>what</b> works, <b>when</b> to send — and proposes <b>new ICPs to test</b>.</p>
+    <div class="divide"></div>
+    ${(LED.events||[]).slice(0,14).map(e=>{
+      const out = e.outcome ? `<span class="eout ${e.outcome==='closed_won'?'won':e.outcome==='closed_lost'?'lost':'mid'}">${fmtType(e.outcome)}</span>` : `<span class="eout" style="color:var(--dim)">${esc(e.motion)}</span>`;
+      return `<div class="evt"><span class="ek">${esc(e.kind)}</span><span class="eco">${esc(e.company||'')}</span><span class="hwhy" style="flex:1;color:var(--dim);font-size:11px">${esc((e.detail||'').slice(0,60))}</span>${out}</div>`;
+    }).join('')}
+  </section>`;
+
+  stage.innerHTML = `
+    <div class="head">
+      <div>
+        <div class="eyebrow">outcome ledger · the experiment engine</div>
+        <h2>Ledger &amp; ICP lab</h2>
+        <div class="dom">every outreach is a labeled datapoint — enough of them and the ICP stops being an assumption</div>
+      </div>
+    </div>
+    ${strip}
+    <div class="grid" style="grid-template-columns:1fr 1.35fr">
+      ${eventsPanel}
+      ${lab}
+    </div>`;
+}
+
 /* helpers */
 function field(k,v){return `<div class="field"><span class="k">${k}</span><span class="v">${v}</span></div>`;}
 function fmtType(t){return (t||'signal').replace(/_/g,' ');}
@@ -846,6 +1374,7 @@ document.addEventListener('click', e=>{ if(marketOpen && !e.target.closest('#mar
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && marketOpen){ marketOpen=false; renderRail(); } });
 
 refresh();
+loadLedger();  // ledger badge + derived-ICP awareness on first paint
 </script>
 </body>
 </html>

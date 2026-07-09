@@ -29,12 +29,17 @@ from pydantic import BaseModel
 
 from .config import settings
 from .models import (
+    BriefingScript,
     ChurnTriage,
     Company,
     DeciderIdentity,
     EmailDraft,
     EnrichedContact,
     GammaBrief,
+    HoldoutPredictions,
+    ICPReport,
+    InboundBatch,
+    InboundVerdict,
     LeadList,
     MarketMap,
     Mode,
@@ -202,6 +207,183 @@ class Brain:
             f"```json\n{json.dumps(raw_signals, ensure_ascii=False, default=str)[:150000]}\n```"
         )
         return await self._parse(system, prompt, ChurnTriage, max_tokens=16000)
+
+    # ------------------------------------------------- ICP lab (outcome eval)
+    async def derive_icp(self, company: Company, train_rows: list[dict[str, Any]]) -> ICPReport:
+        """Re-derive the ICP from real outcome rows — proposes hypotheses, never concludes.
+
+        The rows are pseudonymized ledger entries (company attributes + role-level
+        titles + outcomes). Small N by design: the target user is an SME with thin
+        CRM history, so the output MUST be framed as candidate segments to test.
+        """
+        system = (
+            "You are the eval engine of a GTM outcome ledger. Every outreach this system "
+            f"runs for {company.name} is an experiment; real outcomes (closed-won, closed-lost) "
+            "land in the ledger, and your job is to LEARN from them: which companies, which "
+            "buyer titles, which triggers actually convert.\n\n"
+            f"About the company:\n{company.description}\n"
+            f"{'Declared ICP (an assumption to test, not ground truth): ' + company.icp if company.icp else ''}\n\n"
+            "HONESTY DOCTRINE — this is non-negotiable:\n"
+            "- The sample is SMALL. You propose hypotheses to test, you never conclude from "
+            "significance. Write 'candidate segment, n=6, worth testing' — never 'your ICP is X'.\n"
+            "- Report counts, not percentages or p-values.\n"
+            "- Every segment states its supporting_n (training wins matching it).\n"
+            "- At least one segment must be kind='hypothetical': a NOVEL segment the declared "
+            "ICP would not predict, generated from what converted in ways nobody planned "
+            "(e.g. an unexpected industry cluster). That is the segment worth testing next.\n"
+            "- anti_patterns come from the losses: who to STOP spending credits on.\n"
+            "- The CRM records who converted, not which message or timing converted — say so "
+            "in the caveat: targeting is warm at t=0, messaging/timing warm up over cohorts."
+        )
+        prompt = (
+            "Here are the TRAINING outcome rows from the ledger (70% split — the rest is held "
+            "out to test you). Each row: company attributes, role-level buyer title, first-touch "
+            "trigger, outcome, deal size, sales cycle.\n\n"
+            f"```json\n{json.dumps(train_rows, ensure_ascii=False, default=str)[:120000]}\n```\n\n"
+            "Re-derive the ICP: the candidate ICP paragraph, 3-5 candidate segments (each with "
+            "criteria concrete enough that a new account can be matched against them, at least "
+            "one 'hypothetical'), the anti-patterns, and the honest caveat."
+        )
+        return await self._parse(system, prompt, ICPReport, max_tokens=16000)
+
+    async def predict_holdout(
+        self, company: Company, report: ICPReport, blind_rows: list[dict[str, Any]]
+    ) -> HoldoutPredictions:
+        """Blind pass: match held-out accounts against the derived segments.
+
+        The rows carry NO outcomes — the caller scores the predictions against
+        the hidden truth afterwards. That is what makes the claim falsifiable.
+        """
+        system = (
+            "You are the eval engine of a GTM outcome ledger, running a HOLDOUT TEST on the "
+            f"ICP you just derived for {company.name}. You are given accounts WITHOUT their "
+            "outcomes. Using ONLY the derived ICP and segments below, predict for each account "
+            "whether it would convert (would_convert), and which segment it matches, if any.\n\n"
+            "Judge strictly on the segment criteria — do not soften to hedge your bets. If an "
+            "account matches an anti-pattern, would_convert is false.\n\n"
+            f"DERIVED ICP:\n{report.derived_icp}\n\n"
+            f"SEGMENTS:\n{json.dumps([s.model_dump() for s in report.segments], ensure_ascii=False)}\n\n"
+            f"ANTI-PATTERNS:\n{json.dumps(report.anti_patterns, ensure_ascii=False)}"
+        )
+        prompt = (
+            "Held-out accounts (outcomes hidden). Predict each one:\n\n"
+            f"```json\n{json.dumps(blind_rows, ensure_ascii=False, default=str)[:80000]}\n```"
+        )
+        return await self._parse(system, prompt, HoldoutPredictions, max_tokens=12000)
+
+    # -------------------------------------------------------------- Inbound
+    async def simulate_inbound(
+        self,
+        company: Company,
+        known: list[dict[str, Any]],
+        n: int = 6,
+    ) -> InboundBatch:
+        """Fabricate a fortnight of inbound leads — the marketing stack feeding the desk."""
+        system = (
+            f"You simulate the INBOUND FEED of {company.name}'s marketing stack. Fabricate the "
+            "batch of leads that came in over the LAST TWO WEEKS through our inbound channels: "
+            "seo, geo, newsletter, signal_landing, lead_magnet, content.\n\n"
+            f"About the company:\n{company.description}\n"
+            f"{'ICP: ' + company.icp if company.icp else ''}\n\n"
+            "Rules:\n"
+            f"- Exactly {n} leads, varied channels — no two leads identical in shape.\n"
+            "- Draw most leads from the KNOWN COMPANIES list (accounts already mapped by the "
+            "console) — their marketing touches turning into inbound. Invent a plausible "
+            "contact (name + title) for each.\n"
+            "- Include 1-2 poor fits (agency reseller, student, way-off-ICP company) so the "
+            "qualifier has something to reject — real feeds are noisy.\n"
+            "- interaction_history: 2-4 concrete touches within the last two weeks, most recent "
+            "first — e.g. 'filled the contact form (today)', 'opened 3 newsletter emails', "
+            "'downloaded the outbound playbook ×2 (10 days ago)'. interactions = total count.\n"
+            "- context: the actual inbound message in the lead's own words — specific, "
+            "believable, sometimes vague or off-topic for the poor fits.\n"
+            "- English."
+        )
+        prompt = (
+            "Fabricate the inbound batch.\n\n"
+            f"KNOWN COMPANIES:\n```json\n{json.dumps(known, ensure_ascii=False, default=str)[:20000]}\n```"
+        )
+        return await self._parse(system, prompt, InboundBatch, max_tokens=16000)
+
+    async def score_inbound(
+        self,
+        company: Company,
+        lead: dict[str, Any],
+        icp_summary: Optional[str] = None,
+    ) -> InboundVerdict:
+        """Score-and-route one inbound lead against the ICP — derived when available."""
+        icp_block = (
+            f"DERIVED ICP (from the outcome ledger — prefer this):\n{icp_summary}"
+            if icp_summary
+            else f"Declared ICP (no ledger-derived ICP yet):\n{company.icp or 'not specified'}"
+        )
+        system = (
+            "You are the INBOUND qualification engine of an autonomous GTM system for "
+            f"{company.name}. A lead just came in through one of our inbound channels. "
+            "Step 1 — score its ICP fit 0-100. Step 2 — pre-qualify it (prequalified + comment) "
+            "and route it: 'hot' (book a call now), 'qualified' (follow up this week), "
+            "'nurture' (drip content), 'ignore' (disqualify politely).\n\n"
+            f"About the company:\n{company.description}\n"
+            f"{'What we sell: ' + company.product if company.product else ''}\n\n"
+            f"{icp_block}\n\n"
+            "Our inbound channels, by intent weight (the lead's 'channel' field, if present):\n"
+            "- signal_landing: landing page generated per signal — self-selected fit, highest intent\n"
+            "- newsletter: cohort-segmented newsletter — opted in, warm\n"
+            "- geo: found us via AI answer engines — high-consideration research\n"
+            "- seo: organic search — problem-aware, medium intent\n"
+            "- lead_magnet: gated asset download — topic interest, early stage\n"
+            "- content: engaged with posts on target-account themes — earliest touch\n\n"
+            "Scoring: ICP match dominates — the closer the company AND contact attributes match, "
+            "the higher the score. Then weight by channel intent and by the number of prior "
+            "interactions with the contact or the company ('interactions' field): repeated touches "
+            "compound — a 4th interaction from a fit account outranks a first touch. A senior, "
+            "revenue-side contact title raises the score; a student/consultant/vendor lowers it.\n\n"
+            "Rules: judge on the ICP criteria and the lead's own words. An account matching a "
+            "derived segment scores high and names the segment in matched_segment. An account "
+            "matching an anti-pattern routes to 'ignore' regardless of enthusiasm. "
+            "prequalified=true iff the route is 'hot' or 'qualified'; comment is the one-or-two-"
+            "sentence pre-qualification note a rep reads before touching the lead (fit, channel, "
+            "interaction history, and the catch if any). Be decisive; next_action is one concrete "
+            "step for the revenue owner. English."
+        )
+        prompt = (
+            "Score, pre-qualify and route this inbound lead:\n\n"
+            f"```json\n{json.dumps(lead, ensure_ascii=False, default=str)[:20000]}\n```"
+        )
+        return await self._parse(system, prompt, InboundVerdict, max_tokens=8000)
+
+    # ------------------------------------------------------ Morning briefing
+    async def write_briefing(
+        self,
+        company: Company,
+        signals: list[dict[str, Any]],
+        at_risk: list[dict[str, Any]],
+        pipeline: dict[str, Any],
+    ) -> BriefingScript:
+        """The founder's spoken morning briefing — what moved overnight, and why it matters."""
+        system = (
+            "You write the spoken MORNING SIGNAL BRIEFING for the revenue owner at "
+            f"{company.name} — a founder doing their own sales, no time to read dashboards. "
+            "Gradium will voice this. Style: a sharp chief of staff. 'Good morning — three "
+            "accounts moved overnight, here's who and why.' Concrete, warm, zero filler.\n\n"
+            "Rules:\n"
+            "- 45 to 70 seconds spoken (roughly 120-180 words). Plain prose, no markdown.\n"
+            "- Lead with the count of accounts that moved and the single most urgent one.\n"
+            "- For each item: the account, the signal, and the one action to take today.\n"
+            "- Include churn risks from the retention radar — those come before new business.\n"
+            "- Numbers and names written the way they should be PRONOUNCED.\n"
+            "- End with the day's single priority. No sign-off fluff.\n"
+            "- highlights: 3-5 bullets, one per account mentioned, for the on-screen recap."
+        )
+        prompt = (
+            "Write today's briefing from this data.\n\n"
+            f"PIPELINE COUNTS:\n{json.dumps(pipeline, ensure_ascii=False, default=str)}\n\n"
+            f"AT-RISK CUSTOMERS (retention radar):\n"
+            f"```json\n{json.dumps(at_risk, ensure_ascii=False, default=str)[:30000]}\n```\n\n"
+            f"FRESH SIGNALS (Sillage feed):\n"
+            f"```json\n{json.dumps(signals, ensure_ascii=False, default=str)[:60000]}\n```"
+        )
+        return await self._parse(system, prompt, BriefingScript, max_tokens=8000)
 
     # -------------------------------------------------------- 1. warm leads
     async def find_leads(

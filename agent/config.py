@@ -42,8 +42,16 @@ class Settings:
     # --- Voice ---
     gradium_voice_id: str = field(default_factory=lambda: os.environ.get("GRADIUM_VOICE_ID", ""))
 
+    # --- Credit kill switch (hard caps per service, see agent/credits.py) ---
+    fullenrich_cap: int = field(default_factory=lambda: int(os.environ.get("FULLENRICH_CAP", "60")))
+    gamma_cap: int = field(default_factory=lambda: int(os.environ.get("GAMMA_CAP", "40")))
+    gradium_cap: int = field(default_factory=lambda: int(os.environ.get("GRADIUM_CAP", "80")))
+
     # --- Model ---
     claude_model: str = field(default_factory=lambda: os.environ.get("CLAUDE_MODEL", "claude-opus-4-8"))
+
+    # --- Slack (optional) — the inbound digest posts to this incoming webhook when set ---
+    slack_webhook_url: str = field(default_factory=lambda: os.environ.get("SLACK_WEBHOOK_URL", ""))
 
     # --- Output ---
     out_dir: Path = PROJECT_ROOT / "out"

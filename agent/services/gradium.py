@@ -16,6 +16,7 @@ from typing import Any, Optional
 
 import httpx
 
+from .. import credits
 from ..config import settings
 
 
@@ -49,6 +50,7 @@ class GradiumClient:
         return voices[0].get("uid") if voices else None
 
     async def synthesize(self, text: str, voice_id: str, out_path: Path, output_format: str = "wav") -> Path:
+        credits.spend("gradium", settings.gradium_cap)  # kill switch — see agent/credits.py
         r = await self._http.post(
             f"{self._base}/post/speech/tts",
             json={

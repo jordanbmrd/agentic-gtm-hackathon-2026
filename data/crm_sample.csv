@@ -1,0 +1,57 @@
+company,domain,country,industry,business_model,employees,funding_stage,crm_source,first_touch,contact_name,contact_email,contact_title,deal_stage,deal_amount_eur,sales_cycle_days,close_date,tenure_months
+Zugflow,zugflow.ch,CH,b2b_saas,saas,34,seed,outbound,hiring_intent,Lena Aebischer,lena@zugflow.ch,Co-founder & CEO,closed_won,14400,32,2025-11-18,8
+Rhonetics,rhonetics.ch,CH,fintech,saas,58,series_a,outbound,job_change,Marc Dubuis,marc.dubuis@rhonetics.ch,Head of Sales,closed_won,21600,41,2025-09-30,10
+Lemanic Systems,lemanicsystems.ch,CH,b2b_saas,saas,72,series_a,inbound,funding_round,Sofia Blanc,sofia@lemanicsystems.ch,Head of Revenue,closed_won,18000,28,2026-01-22,5
+Sarine Analytics,sarineanalytics.ch,CH,data_analytics,saas,26,seed,event,hiring_intent,Jonas Furrer,jonas@sarineanalytics.ch,Founder & CEO,closed_won,9600,24,2026-02-10,5
+Aarelytics,aarelytics.ch,CH,data_analytics,saas,19,seed,outbound,job_change,Camille Rey,camille@aarelytics.ch,Co-founder,closed_won,8400,19,2025-12-04,7
+Meuse Analytics,meuseanalytics.be,BE,b2b_saas,saas,44,series_a,outbound,hiring_intent,Thomas Peeters,thomas@meuseanalytics.be,VP Sales,closed_won,16800,37,2025-10-15,9
+Scheldt Software,scheldtsoftware.be,BE,b2b_saas,saas,61,series_b,partner_referral,partner_intro,Els Vermeulen,els@scheldtsoftware.be,Head of Revenue,closed_won,26400,22,2026-03-02,4
+Brabant Cloud,brabantcloud.be,BE,devtools,saas,38,series_a,outbound,job_change,Nils Janssens,nils@brabantcloud.be,Head of Sales,closed_won,15600,35,2025-08-21,11
+Flandria Pay,flandriapay.be,BE,fintech,saas,84,series_b,inbound,funding_round,Marie Claes,marie@flandriapay.be,VP Revenue,closed_won,28800,44,2026-01-08,6
+Senne Labs,sennelabs.be,BE,b2b_saas,saas,15,seed,outbound,hiring_intent,Victor Maes,victor@sennelabs.be,Founder & CEO,closed_won,7200,18,2026-04-14,3
+TalentBrug,talentbrug.be,BE,hr_tech,saas,29,seed,event,hiring_intent,Lotte De Smet,lotte@talentbrug.be,Co-founder & CEO,closed_won,10800,26,2025-11-05,8
+HirePeak,hirepeak.ch,CH,hr_tech,saas,41,series_a,outbound,job_change,David Koch,david@hirepeak.ch,Head of Sales,closed_won,14400,31,2026-02-25,4
+Recrutis,recrutis.be,BE,hr_tech,saas,22,seed,inbound,content,Amelie Lambert,amelie@recrutis.be,Founder & CEO,closed_won,9600,21,2026-03-19,3
+StaffSonar,staffsonar.ch,CH,hr_tech,saas,53,series_a,partner_referral,partner_intro,Reto Baumann,reto@staffsonar.ch,Head of Revenue,closed_won,19200,29,2025-12-17,7
+Uristal,uristal.ch,CH,b2b_saas,saas,47,series_a,outbound,hiring_intent,Nina Steiner,nina@uristal.ch,VP Sales,closed_won,16800,38,2025-07-29,12
+Grütli Works,grutliworks.ch,CH,b2b_saas,saas,66,series_a,outbound,job_change,Luc Perrin,luc@grutliworks.ch,Head of Sales,closed_won,18000,42,2026-05-06,2
+Dendre Digital,dendredigital.be,BE,devtools,saas,31,seed,outbound,hiring_intent,Simon Willems,simon@dendredigital.be,Co-founder,closed_won,12000,27,2026-04-30,2
+Vaudactive,vaudactive.ch,CH,martech,saas,55,series_a,inbound,funding_round,Julie Morand,julie@vaudactive.ch,Head of Revenue,closed_won,15600,33,2025-10-02,9
+Leuven Metrics,leuvenmetrics.be,BE,data_analytics,saas,37,series_a,outbound,job_change,Pieter Wouters,pieter@leuvenmetrics.be,Head of Sales,closed_won,14400,36,2026-06-11,1
+Ticino Labs,ticinolabs.ch,CH,b2b_saas,saas,24,seed,event,hiring_intent,Elena Ricci,elena@ticinolabs.ch,Founder & CEO,closed_won,9600,23,2026-05-27,1
+Consilium Partners,consiliumpartners.ch,CH,consulting,services,420,bootstrapped,outbound,cold_list,Beat Schmid,beat.schmid@consiliumpartners.ch,Procurement Manager,closed_lost,,140,2025-09-12,
+Mirabelle Agence,mirabelle-agence.fr,FR,marketing_agency,services,35,bootstrapped,inbound,content,Claire Fontaine,claire@mirabelle-agence.fr,Managing Director,closed_lost,,64,2025-10-20,
+Rheinstahl Group,rheinstahlgroup.de,DE,manufacturing,enterprise,1200,public,outbound,cold_list,Jürgen Weiss,j.weiss@rheinstahlgroup.de,IT Director,closed_lost,,180,2025-08-14,
+Nova Fiduciaire,novafiduciaire.ch,CH,accounting,services,48,bootstrapped,event,event_booth,Pascal Rochat,pascal@novafiduciaire.ch,Partner,closed_lost,,88,2025-11-27,
+Bruxelles Conseil,bruxellesconseil.be,BE,consulting,services,150,bootstrapped,outbound,cold_list,Sophie Renard,sophie@bruxellesconseil.be,Office Manager,closed_lost,,95,2026-01-16,
+Matterhorn Retail AG,matterhornretail.ch,CH,retail,enterprise,850,public,inbound,webinar,Andrea Huber,a.huber@matterhornretail.ch,Procurement Lead,closed_lost,,160,2026-02-03,
+PixelForge Studio,pixelforge.be,BE,design_agency,services,12,bootstrapped,inbound,content,Tom Verhoeven,tom@pixelforge.be,Creative Director,closed_lost,,52,2025-12-09,
+Glacier Analytics,glacieranalytics.us,US,data_analytics,saas,95,series_b,outbound,job_change,Ryan Cole,ryan@glacieranalytics.us,Head of Sales,closed_lost,,75,2026-03-11,
+Kanton Solutions,kantonsolutions.ch,CH,govtech,enterprise,310,bootstrapped,outbound,cold_list,Markus Frei,markus.frei@kantonsolutions.ch,IT Director,closed_lost,,150,2025-07-31,
+Atelier Namur,ateliernamur.be,BE,marketing_agency,services,9,bootstrapped,event,event_booth,Chloe Dupont,chloe@ateliernamur.be,Founder,closed_lost,,47,2026-04-08,
+Edelweiss Legal,edelweisslegal.ch,CH,legal,services,75,bootstrapped,inbound,content,Laura Bianchi,laura@edelweisslegal.ch,Managing Partner,closed_lost,,110,2025-09-25,
+Antwerpen Logistics,antwerpenlogistics.be,BE,logistics,enterprise,540,private_equity,outbound,cold_list,Koen Mertens,koen@antwerpenlogistics.be,Procurement Manager,closed_lost,,170,2026-01-29,
+Bitfabrik,bitfabrik.ch,CH,b2b_saas,saas,6,pre_seed,inbound,content,Timo Graf,timo@bitfabrik.ch,CTO,closed_lost,,40,2025-11-13,
+Ourthe Consulting,ourtheconsulting.be,BE,consulting,services,28,bootstrapped,outbound,cold_list,Julien Georges,julien@ourtheconsulting.be,Director,closed_lost,,82,2026-05-15,
+Vosges Digital,vosgesdigital.fr,FR,web_agency,services,18,bootstrapped,inbound,webinar,Emma Petit,emma@vosgesdigital.fr,Managing Director,closed_lost,,58,2026-02-18,
+Limmat Insurance Tech,limmatinsurtech.ch,CH,fintech,enterprise,380,series_c,outbound,funding_round,Stefan Meier,stefan.meier@limmatinsurtech.ch,Procurement Lead,closed_lost,,155,2026-03-27,
+Gand Software House,gandsoftware.be,BE,dev_agency,services,42,bootstrapped,event,event_booth,Bram De Vos,bram@gandsoftware.be,CEO,closed_lost,,70,2025-08-28,
+Nyon Micro,nyonmicro.ch,CH,hardware,saas,7,pre_seed,inbound,content,Alice Favre,alice@nyonmicro.ch,Co-founder & CTO,closed_lost,,44,2026-06-02,
+Hainaut Solutions,hainautsolutions.be,BE,it_services,services,220,bootstrapped,outbound,cold_list,Michel Baert,michel@hainautsolutions.be,IT Manager,closed_lost,,120,2025-10-09,
+Jura Robotics,jurarobotics.ch,CH,robotics,saas,49,series_a,outbound,hiring_intent,Paul Girard,paul@jurarobotics.ch,Head of Sales,open,,,,
+Dyle Data,dyledata.be,BE,data_analytics,saas,33,seed,outbound,job_change,Ines Dierckx,ines@dyledata.be,Head of Revenue,open,,,,
+Vierwald Systems,vierwaldsystems.ch,CH,b2b_saas,saas,28,seed,inbound,content,Silvan Kunz,silvan@vierwaldsystems.ch,Founder & CEO,open,,,,
+Kempen Cloud,kempencloud.be,BE,devtools,saas,52,series_a,outbound,hiring_intent,Wout Segers,wout@kempencloud.be,VP Sales,open,,,,
+Rigi Pay,rigipay.ch,CH,fintech,saas,68,series_b,partner_referral,partner_intro,Fabienne Roth,fabienne@rigipay.ch,Head of Sales,open,,,,
+Semois Tech,semoistech.be,BE,b2b_saas,saas,17,seed,event,hiring_intent,Hugo Lejeune,hugo@semoistech.be,Co-founder,open,,,,
+TalentQuai,talentquai.ch,CH,hr_tech,saas,36,series_a,outbound,job_change,Manon Vuille,manon@talentquai.ch,Head of Revenue,open,,,,
+Bruges Analytics,brugesanalytics.be,BE,data_analytics,saas,25,seed,inbound,funding_round,Jan Coppens,jan@brugesanalytics.be,Founder & CEO,open,,,,
+Etoile Conseil,etoileconseil.fr,FR,consulting,services,60,bootstrapped,outbound,cold_list,Nadia Bel,nadia@etoileconseil.fr,Director,open,,,,
+Aventis Media,aventismedia.ch,CH,media_agency,services,14,bootstrapped,inbound,content,Gilles Perret,gilles@aventismedia.ch,Managing Director,open,,,,
+Zenne Works,zenneworks.be,BE,b2b_saas,saas,45,series_a,outbound,hiring_intent,Karel Smets,karel@zenneworks.be,Head of Sales,open,,,,
+Glarus Grid,glarusgrid.ch,CH,energy_tech,saas,57,series_a,outbound,funding_round,Petra Zwald,petra@glarusgrid.ch,VP Sales,open,,,,
+Condroz Digital,condrozdigital.be,BE,martech,saas,21,seed,event,hiring_intent,Laure Simon,laure@condrozdigital.be,Founder & CEO,open,,,,
+Thur Systems,thursystems.ch,CH,b2b_saas,saas,88,series_b,outbound,job_change,Oliver Brun,oliver@thursystems.ch,Head of Revenue,open,,,,
+Ostend Labs,ostendlabs.be,BE,biotech_saas,saas,30,seed,inbound,content,Fien Verstraete,fien@ostendlabs.be,Co-founder,open,,,,
+Morges Metrics,morgesmetrics.ch,CH,data_analytics,saas,40,series_a,partner_referral,partner_intro,Antoine Vall,antoine@morgesmetrics.ch,Head of Sales,open,,,,
+Gaume Software,gaumesoftware.be,BE,b2b_saas,saas,11,pre_seed,outbound,hiring_intent,Max Collard,max@gaumesoftware.be,Founder & CEO,open,,,,

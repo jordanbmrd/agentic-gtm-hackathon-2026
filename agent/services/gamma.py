@@ -14,6 +14,7 @@ import asyncio
 
 import httpx
 
+from .. import credits
 from ..config import settings
 from ..models import GammaBrief, LandingPage
 
@@ -25,6 +26,7 @@ class GammaClient:
         self._base = settings.gamma_base_url
 
     async def generate_landing_page(self, brief: GammaBrief, timeout_s: int = 300) -> LandingPage:
+        credits.spend("gamma", settings.gamma_cap)  # kill switch — see agent/credits.py
         payload = {
             "inputText": brief.input_text,
             "textMode": "generate",
