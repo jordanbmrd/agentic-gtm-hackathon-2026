@@ -26,8 +26,10 @@ from urllib.parse import unquote
 
 import httpx
 
+from agent.config import settings
 from agent.models import Campaign, Company, MarketMap, ScoredSignal
 from agent.orchestrator import Orchestrator
+from agent.services.retention import assess as assess_retention
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "out"
@@ -207,6 +209,36 @@ def build_state() -> dict:
     }
 
 
+# --- retention (churn radar) — third motion, computed on demand from Sillage ---
+_retention_cache: dict = {"data": None, "at": 0.0}
+
+
+def get_retention() -> dict:
+    import time
+
+    now = time.time()
+    if _retention_cache["data"] is not None and now - _retention_cache["at"] < 20:
+        return _retention_cache["data"]
+
+    comp = load_company()
+    company = (
+        Company(**comp)
+        if comp
+        else Company(name=settings.brand_name, description=settings.brand_pitch)
+    )
+
+    async def go() -> dict:
+        async with httpx.AsyncClient(timeout=120) as http:
+            return await assess_retention(http, company)
+
+    try:
+        data = asyncio.run(go())
+    except Exception as e:
+        data = {"ready": False, "is_sample": False, "note": f"error: {e}", "accounts": []}
+    _retention_cache.update(data=data, at=now)
+    return data
+
+
 # ------------------------------------------------------------------- server
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -238,6 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(WEB / "index.html", "text/html; charset=utf-8")
         if path == "/api/state":
             return self._json(200, build_state())
+        if path == "/api/retention":
+            return self._json(200, get_retention())
         if path.startswith("/out/"):
             target = (ROOT / path.lstrip("/")).resolve()
             if OUT in target.parents and target.is_file():

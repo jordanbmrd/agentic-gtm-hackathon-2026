@@ -159,6 +159,32 @@ class EmailDraft(BaseModel):
     sent: bool = False
 
 
+# ------------------------------------------------------- 7. Retention (churn)
+class AtRiskAccount(BaseModel):
+    """Claude's verdict on one existing customer that may be about to churn."""
+
+    company_name: str = Field(description="The existing customer's company name")
+    company_domain: Optional[str] = Field(None, description="Customer's primary domain, if present in the signal")
+    risk_level: str = Field(description="'high' | 'medium' | 'low'")
+    score: int = Field(ge=0, le=100, description="Churn-risk score, 0-100 (high risk = high number)")
+    signal_type: str = Field(description="The Sillage signal_type behind the risk (e.g. newJob, competitor)")
+    signal_date: Optional[str] = Field(None, description="When the signal was detected, if known")
+    signal_excerpt: Optional[str] = Field(None, description="Short quote/excerpt from the signal, if any")
+    contact_name: Optional[str] = Field(None, description="The customer contact involved (champion), if any")
+    contact_headline: Optional[str] = Field(None, description="That contact's role/headline, if any")
+    why: str = Field(description="One-line reason this account is at risk, tied to the signal")
+    save_action: str = Field(description="One concrete save action to retain the account")
+
+
+class ChurnTriage(BaseModel):
+    """Claude's ranked list of at-risk customers. Empty when no genuine churn risk."""
+
+    accounts: List[AtRiskAccount] = Field(
+        default_factory=list,
+        description="Only GENUINE churn risks, highest risk first. Empty if the feed is prospecting noise.",
+    )
+
+
 # -------------------------------------------------------------- 6. Campaign
 class Campaign(BaseModel):
     """Final artifact: one warm lead turned into a multimodal campaign."""
