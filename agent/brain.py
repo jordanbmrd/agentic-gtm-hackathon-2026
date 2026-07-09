@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from .config import settings
 from .models import (
+    ChurnTriage,
     Company,
     DeciderIdentity,
     EmailDraft,
@@ -163,6 +164,44 @@ class Brain:
                 continue
             break
         return "\n".join(parts)
+
+    # ----------------------------------------------------- retention (churn)
+    async def assess_churn(
+        self, company: Company, raw_signals: list[dict[str, Any]]
+    ) -> ChurnTriage:
+        """Triage the Sillage feed for CHURN risk on existing customers.
+
+        Returns only genuine at-risk accounts (empty when the feed is prospecting
+        noise), each with a risk level, the signal behind it, and a save action.
+        """
+        system = (
+            "You are the cognitive engine of an autonomous CUSTOMER RETENTION agent "
+            f"for {company.name}. This is a THIRD GTM motion — churn defense — distinct "
+            "from outbound sales and partnerships. Your job: find which EXISTING "
+            "CUSTOMERS are at risk of leaving, based on the Sillage detection feed, and "
+            "recommend a concrete save action for each.\n\n"
+            f"About the company:\n{company.description}\n\n"
+            "Churn-risk doctrine — classify each signal's `signal_type` BY MEANING "
+            "(values are camelCase, e.g. `newJob`, `keywordDetection`):\n"
+            "- HIGH: a customer contact changed jobs / left (new_job), or a competitor "
+            "engagement (a customer liking/commenting competitor content) — losing a "
+            "champion or evaluating alternatives.\n"
+            "- MEDIUM: internal promotion/role change (recently_promoted); hiring/reorg "
+            "at the customer (job_posting*) — budget or champion may reset.\n"
+            "- LOW / NOISE: keyword-detection prospecting matches (keywordDetection) and "
+            "positive engagement. These are NOT churn signals unless the excerpt itself "
+            "shows dissatisfaction or intent to switch — do NOT report them as risk.\n\n"
+            "Rules: use ONLY the data in the feed — never invent accounts, contacts, or "
+            "dates. Read each signal's data/author/excerpt to judge relevance. Score 0-100 "
+            "(high risk = high number). Return an EMPTY list if nothing is a genuine churn "
+            "risk. Rank highest risk first. Write in English."
+        )
+        prompt = (
+            "Here is the raw Sillage detection feed (JSON). Triage it for churn risk on "
+            "existing customers and return the at-risk accounts as structured data.\n\n"
+            f"```json\n{json.dumps(raw_signals, ensure_ascii=False, default=str)[:150000]}\n```"
+        )
+        return await self._parse(system, prompt, ChurnTriage, max_tokens=16000)
 
     # -------------------------------------------------------- 1. warm leads
     async def find_leads(
