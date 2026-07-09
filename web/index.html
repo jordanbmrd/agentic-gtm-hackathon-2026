@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GTM Console — Autonomous Acquisition Agent</title>
+<title>Growth Protocol — Autonomous Acquisition Agent</title>
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -115,6 +115,10 @@
   .reasoned{font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); border:1px solid var(--line); border-radius:999px; padding:2px 8px; margin-left:10px; vertical-align:middle}
   .sample-banner{border:1px solid color-mix(in srgb,var(--amber) 40%,transparent); background:color-mix(in srgb,var(--amber) 10%,transparent); color:var(--amber); border-radius:10px; padding:11px 14px; font-size:12.5px; line-height:1.55; margin-bottom:22px; display:flex; gap:9px; align-items:flex-start}
   .sample-banner b{color:var(--amber)}
+  .csv-hint{font-size:11px; color:var(--dim); margin-top:8px; line-height:1.45}
+  .csv-result{font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.5}
+  .csv-result b{color:var(--text)}
+  .csv-result.err{color:var(--danger)}
   .save-play{border:1px solid color-mix(in srgb,var(--ok) 28%,transparent); background:color-mix(in srgb,var(--ok) 7%,transparent); border-radius:10px; padding:13px 15px; margin-top:2px}
   .save-play .prose{margin:0; color:var(--text)}
 
@@ -378,7 +382,7 @@
 </head>
 <body>
 <header class="topbar">
-  <div class="brand-pill glass"><span class="dot"></span><h1>GTM Console</h1></div>
+  <div class="brand-pill glass"><span class="dot"></span><h1>Growth Protocol</h1></div>
   <nav class="seg glass" id="seg" style="display:none" aria-label="GTM motion"></nav>
   <div class="top-right">
     <button class="brief-btn glass" onclick="openBriefing()" title="Morning signal briefing — Gradium">
@@ -447,6 +451,8 @@ let poll = null;
 let modePicked = false;
 let RET = {loaded:false, ready:false, is_sample:false, note:'', accounts:[]};  // retention (churn) state
 let retSel = null;       // selected at-risk account id
+let csvMsg = '';         // last CSV-import result (persists across renders)
+let detectMsg = '';      // last "run detection" result (persists across renders)
 let INB = {loaded:false, running:false, error:null, leads:[], digest:null};  // inbound desk state
 let inbSel = null;       // selected inbound lead id
 let inbForm = false;     // show the "score new lead" form
@@ -1087,6 +1093,56 @@ async function loadRetention(){
 }
 function selectRet(id){ retSel=id; render(); }
 
+function setCsvMsg(html, isErr){
+  csvMsg = (isErr?'<span class="err">':'') + html + (isErr?'</span>':'');
+  const box = document.getElementById('csvResult');
+  if(box){ box.className = 'csv-result' + (isErr?' err':''); box.innerHTML = html; }
+}
+function uploadClientsCsv(file){
+  if(!file) return;
+  setCsvMsg('<span class="spin"></span> Loading '+esc(file.name)+' into Sillage…');
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try{
+      const res = await fetch('/api/retention/upload', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({filename:file.name, content:String(reader.result)})});
+      const d = await res.json();
+      if(!res.ok || d.error){ setCsvMsg(esc(d.error||('Upload failed ('+res.status+')')), true); return; }
+      let html = '<b>Loaded into Sillage</b> — '+d.total_rows+' rows';
+      if(d.customers){ html += '<br>Customer list #'+d.customers.watchlist_id+': <b>'+d.customers.resolved+'/'+d.customers.requested+'</b> resolved'
+        + (d.customers.resolved_names&&d.customers.resolved_names.length ? ' ('+d.customers.resolved_names.slice(0,6).map(esc).join(', ')+')' : ''); }
+      if(d.champions){ html += '<br>Champion list #'+d.champions.watchlist_id+': <b>'+d.champions.resolved+'/'+d.champions.requested+'</b> resolved'; }
+      if(d.skipped_count){ html += '<br>'+d.skipped_count+' row(s) skipped (no domain/LinkedIn)'; }
+      html += '<br><span style="color:var(--dim)">Tip: a domain can match several companies — a company LinkedIn URL resolves cleanly. Churn signals need detection runs on this list (mapping is async).</span>';
+      setCsvMsg(html);
+    }catch(e){ setCsvMsg(esc(String(e)), true); }
+  };
+  reader.readAsText(file);
+}
+
+function setDetectMsg(html, isErr){
+  detectMsg = html;
+  const box = document.getElementById('detectResult');
+  if(box){ box.className = 'csv-result' + (isErr?' err':''); box.innerHTML = html; }
+}
+async function runChurnDetection(){
+  const btn = document.getElementById('detectBtn');
+  if(btn) btn.disabled = true;
+  setDetectMsg('<span class="spin"></span> Launching churn detection…');
+  try{
+    const res = await fetch('/api/retention/detect', {method:'POST'});
+    const d = await res.json();
+    if(!res.ok || d.error){ setDetectMsg(esc(d.error||('Failed ('+res.status+')')), true); if(btn) btn.disabled=false; return; }
+    let html = '<b>Detection launched</b> on <b>'+(d.entities||'?')+'</b> accounts';
+    if(d.watchlist) html += ' ('+esc(d.watchlist)+')';
+    if(d.launched && d.launched.length) html += '<br>Detectors: '+d.launched.map(x=>esc(x.type)+(x.ok?'':' ✗')).join(', ');
+    if(d.launched_at) html += '<br>Launched '+esc(d.launched_at);
+    html += '<br><span style="color:var(--dim)">Runs are async — re-open the Retention tab in a few minutes to see any detected churn signals.</span>';
+    setDetectMsg(html);
+  }catch(e){ setDetectMsg(esc(String(e)), true); }
+  if(btn) btn.disabled=false;
+}
+
 function retentionRail(){
   const c = STATE.company;
   const list = (RET.accounts||[]).map(a=>`
@@ -1100,6 +1156,15 @@ function retentionRail(){
       <div class="nm">${esc((c&&c.name)||'Customers')} at risk</div>
       <div class="de">${RET.loaded?esc(RET.note||''):'Reading the Sillage feed…'}</div>
     </div>
+    <div class="find-wrap">
+      <button class="btn ghost" onclick="document.getElementById('csvInput').click()">⬆ Import clients CSV</button>
+      <input id="csvInput" type="file" accept=".csv,text/csv" hidden onchange="uploadClientsCsv(this.files[0]); this.value=''">
+      <div class="csv-hint">Loads your customers into Sillage. Each row needs a company <b>domain</b> or <b>LinkedIn URL</b> (optional: a contact LinkedIn URL → champions).</div>
+      <div id="csvResult" class="csv-result">${csvMsg}</div>
+      <button class="btn" style="margin-top:12px" id="detectBtn" onclick="runChurnDetection()">▶ Run churn detection</button>
+      <div class="csv-hint">Binds churn detectors to your customer list and launches a Sillage scan. Runs are async — signals appear as they're found (only if a real churn event exists).</div>
+      <div id="detectResult" class="csv-result">${detectMsg}</div>
+    </div>
     <div class="rail-label"><span>At-risk accounts</span><span>${(RET.accounts&&RET.accounts.length)||''}</span></div>
     <div class="contacts">${RET.loaded ? (list || `<div style="padding:14px 12px;color:var(--dim);font-size:12px">No at-risk accounts.</div>`) : `<div style="padding:14px 12px;color:var(--dim);font-size:12px">Scanning…</div>`}</div>`;
 }
@@ -1112,7 +1177,7 @@ function renderRetentionStage(stage){
     return;
   }
   if(!RET.accounts || !RET.accounts.length){
-    stage.innerHTML=`<div class="empty"><div class="big">No churn risk detected</div><div>${esc(RET.note||'')}</div></div>`;
+    stage.innerHTML=`<div class="empty"><div class="big">No churn risk detected</div><div>${esc(RET.note||'')}</div>${RET.checked_at?`<div style="color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.04em;margin-top:8px">As of ${esc(RET.checked_at)} — none</div>`:''}</div>`;
     return;
   }
   if(!retSel || !RET.accounts.find(x=>x.id===retSel)) retSel = RET.accounts[0].id;
@@ -1134,8 +1199,10 @@ function renderRetentionDetail(stage, a){
   const reasoned = RET.reasoned_by==='claude' ? '<span class="reasoned">◆ Reasoned by Claude</span>'
                  : RET.reasoned_by==='rules' ? '<span class="reasoned">Rule-based</span>'
                  : RET.reasoned_by==='sample' ? '<span class="reasoned">Illustrative</span>' : '';
+  const checkedLine = RET.checked_at ? `<div style="font-family:var(--mono);font-size:10.5px;color:var(--dim);letter-spacing:.04em;margin-bottom:16px">Checked ${esc(RET.checked_at)}${RET.is_sample?' · no live churn signals detected at this time':''}</div>` : '';
   stage.innerHTML = `
     ${RET.is_sample?`<div class="sample-banner">⚠️<div><b>Sample data</b> — ${esc(RET.note||'')} These illustrative rows are not real Sillage detections; live churn signals always take precedence.</div></div>`:''}
+    ${checkedLine}
     ${strip}
     <div class="head">
       <div>

@@ -35,6 +35,7 @@ from agent.models import INBOUND_CHANNELS, Campaign, Company, MarketMap, ScoredS
 from agent.orchestrator import Orchestrator
 from agent.services.retention import assess as assess_retention
 from agent.services.sillage import SillageClient
+from agent.services.retention import import_clients, run_detection
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "out"
@@ -87,6 +88,19 @@ def event_sink(key: str):
     """An Orchestrator/Brain on_event callback bound to one job's feed."""
     _activity[key] = []
     return lambda kind, text: add_activity(key, kind, text)
+
+
+# ---- one persistent asyncio loop for all coroutine work ----
+# A fresh asyncio.run() per call tears the loop down each time, so httpx/anthropic
+# connection cleanup can fire after the loop is closed ("Event loop is closed").
+# A single long-lived loop in a daemon thread avoids that entirely.
+_async_loop = asyncio.new_event_loop()
+threading.Thread(target=_async_loop.run_forever, daemon=True).start()
+
+
+def run_async(coro):
+    """Run a coroutine on the shared background loop and return its result."""
+    return asyncio.run_coroutine_threadsafe(coro, _async_loop).result()
 
 
 # ------------------------------------------------------------------ storage
@@ -143,7 +157,7 @@ def run_find(mode: str) -> None:
             return [l.model_dump() for l in leads]
 
     try:
-        leads = asyncio.run(go())
+        leads = run_async(go())
         leads_file(mode).write_text(json.dumps(leads, indent=2, ensure_ascii=False, default=str))
         with _lock:
             _finding[mode] = {"running": False, "error": None}
@@ -165,7 +179,7 @@ def run_discover(mode: str, depth: str) -> None:
             return await orch.discover_market(company, depth=depth, existing=existing)
 
     try:
-        market = asyncio.run(go())
+        market = run_async(go())
         dump = market.model_dump()
         market_file(mode).write_text(json.dumps(dump, indent=2, ensure_ascii=False, default=str))
         # targets are the mode's leads → the existing build/state flow works unchanged
@@ -199,7 +213,7 @@ def run_build(lead_id: str, mode: str) -> None:
             return await orch.build_campaign(company, lead, mode=mode, progress=progress)
 
     try:
-        campaign = asyncio.run(go())
+        campaign = run_async(go())
         save_campaign(lead_id, campaign.model_dump())
         with _lock:
             _builds[lead_id] = {"running": False, "phase": "done", "error": None}
@@ -270,7 +284,7 @@ def run_eval() -> None:
     company = Company(**load_company())
 
     try:
-        asyncio.run(icp.run_holdout(company))
+        run_async(icp.run_holdout(company))
         with _lock:
             _eval.update(running=False, error=None)
     except Exception as e:
@@ -294,7 +308,7 @@ def run_briefing() -> None:
             return await briefing_mod.generate(http, company, at_risk, leads_by_mode)
 
     try:
-        asyncio.run(go())
+        run_async(go())
         with _lock:
             _briefing.update(running=False, error=None)
     except Exception as e:
@@ -310,7 +324,7 @@ def run_inbound(payload: dict) -> None:
         return await Brain().score_inbound(company, payload, icp.icp_summary())
 
     try:
-        verdict = asyncio.run(go())
+        verdict = run_async(go())
         items = _read_json(INBOUND_FILE, [])
         item = {
             **verdict.model_dump(),
@@ -400,7 +414,7 @@ def run_inbound_batch() -> None:
         return await asyncio.gather(*(one(s) for s in batch.leads))
 
     try:
-        results = asyncio.run(go())
+        results = run_async(go())
         items = _read_json(INBOUND_FILE, [])
         for sub, verdict in sorted(results, key=lambda rv: rv[1].score):  # best ends up on top
             items.insert(
@@ -563,7 +577,7 @@ def get_retention() -> dict:
             return await assess_retention(http, company)
 
     try:
-        data = asyncio.run(go())
+        data = run_async(go())
     except Exception as e:
         data = {"ready": False, "is_sample": False, "note": f"error: {e}", "accounts": []}
     _retention_cache.update(data=data, at=now)
@@ -603,6 +617,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(WEB / "landing.html", "text/html; charset=utf-8")
         if path == "/api/state":
             return self._json(200, build_state())
+        if path == "/api/health":
+            return self._json(200, {"ok": True, "build": "retention+csv+detect+sharedloop"})
         if path == "/api/retention":
             return self._json(200, get_retention())
         if path == "/api/images":
@@ -824,6 +840,35 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=run_inbound, args=(body,), daemon=True).start()
             return self._json(200, {"ok": True})
 
+        if path == "/api/retention/upload":
+            content = body.get("content")
+            filename = body.get("filename", "clients.csv")
+            if not content:
+                return self._json(400, {"error": "empty CSV"})
+
+            async def go() -> dict:
+                async with httpx.AsyncClient(timeout=120) as http:
+                    return await import_clients(http, content, filename)
+
+            try:
+                data = run_async(go())
+            except Exception as e:
+                return self._json(500, {"error": f"{type(e).__name__}: {e}"})
+            _retention_cache["data"] = None  # new watchlist — invalidate triage cache
+            return self._json(422 if data.get("error") else 200, data)
+
+        if path == "/api/retention/detect":
+            async def go() -> dict:
+                async with httpx.AsyncClient(timeout=120) as http:
+                    return await run_detection(http)
+
+            try:
+                data = run_async(go())
+            except Exception as e:
+                return self._json(500, {"error": f"{type(e).__name__}: {e}"})
+            _retention_cache["data"] = None  # runs launched — refresh triage next load
+            return self._json(200, data)
+
         self._json(404, {"error": "not found"})
 
     def _file(self, target: Path, ctype: str) -> None:
@@ -846,7 +891,11 @@ def main() -> None:
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     company = load_company()
     who = f"company set: {company['name']}" if company else "no company yet — set one in the UI"
-    print(f"  GTM Console  →  http://{args.host}:{args.port}\n  {who}\n  Ctrl+C to stop")
+    print(
+        f"  Growth Protocol  →  http://{args.host}:{args.port}\n"
+        f"  build: retention+csv+detect+sharedloop  ({who})\n"
+        f"  verify: http://{args.host}:{args.port}/api/health\n  Ctrl+C to stop"
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
