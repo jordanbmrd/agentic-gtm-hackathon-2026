@@ -76,43 +76,45 @@
   input,textarea{font:inherit}
 
   .shell{display:grid; grid-template-columns:320px 1fr; height:100vh}
-  .rail{border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:var(--panel)}
-  .stage{min-height:0; overflow-y:auto; padding:34px 44px 90px; background:var(--background)}
+  .rail{border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:var(--panel); padding-top:64px}
+  #rail-body{display:flex; flex-direction:column; flex:1; min-height:0}
+  .stage{min-height:0; overflow-y:auto; padding:80px 44px 90px; background:var(--background)}
 
-  /* rail */
-  .brand{padding:20px 20px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px}
-  .brand-mark{display:flex; align-items:center; gap:10px}
-  .dot{width:8px; height:8px; border-radius:50%; background:var(--clay); box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 45%,transparent); animation:pulse 2.6s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
-  .brand h1{font-family:var(--disp); font-weight:600; font-size:14.5px; letter-spacing:-.01em; margin:0}
-  .brand .sub{font-family:var(--mono); font-size:10px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; margin-top:6px}
+  /* liquid-glass floating header — three detached islands: brand · switcher · theme */
+  .topbar{position:fixed; top:12px; left:16px; right:16px; z-index:40; display:flex; align-items:center; justify-content:space-between; pointer-events:none}
+  .glass{pointer-events:auto; border:1px solid color-mix(in srgb,var(--line) 62%,transparent); background:color-mix(in srgb,var(--panel) 55%,transparent); -webkit-backdrop-filter:blur(18px) saturate(1.8); backdrop-filter:blur(18px) saturate(1.8); box-shadow:0 8px 24px -14px rgba(9,9,11,.3), inset 0 1px 0 color-mix(in srgb,#ffffff 60%,transparent)}
+  .dark .glass{box-shadow:0 8px 28px -12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06)}
+  .brand-pill{display:flex; align-items:center; gap:9px; height:40px; padding:0 16px 0 14px; border-radius:999px}
+  .dot{width:7px; height:7px; border-radius:50%; background:var(--clay); box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 45%,transparent); animation:pulse 2.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 40%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .topbar h1{font-family:var(--disp); font-weight:600; font-size:13.5px; letter-spacing:-.01em; margin:0; white-space:nowrap}
 
-  .theme-toggle{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; border:1px solid var(--line); background:transparent; cursor:pointer; color:var(--muted); transition:background .15s,color .15s,border-color .15s; flex:none}
-  .theme-toggle:hover{background:var(--panel-2); color:var(--text)}
+  /* segmented motion switcher — floating glass capsule */
+  .seg{position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:3px; padding:3px; border-radius:999px}
+  .seg button{display:inline-flex; align-items:center; gap:7px; border:0; background:transparent; border-radius:999px; height:34px; padding:0 16px; font-family:var(--body); font-weight:500; font-size:12.5px; letter-spacing:-.005em; color:var(--muted); cursor:pointer; white-space:nowrap; transition:background .18s,color .18s,box-shadow .18s}
+  .seg button:hover{color:var(--text); background:color-mix(in srgb,var(--panel-2) 70%,transparent)}
+  .seg button.active{background:var(--clay); color:var(--primary-fg); box-shadow:0 2px 8px -2px rgba(9,9,11,.35)}
+  .seg .cnt{display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 5px; border-radius:999px; font-family:var(--mono); font-size:10px; font-weight:500; background:var(--panel-2); color:var(--muted)}
+  .seg button.active .cnt{background:color-mix(in srgb,var(--primary-fg) 22%,transparent); color:var(--primary-fg)}
+
+  .theme-toggle{display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; border-radius:999px; cursor:pointer; color:var(--muted); transition:color .15s,background .15s; flex:none}
+  .theme-toggle:hover{color:var(--text); background:color-mix(in srgb,var(--panel-2) 80%,transparent)}
   .theme-toggle svg{width:16px; height:16px}
   .theme-toggle .sun{display:none} .theme-toggle .moon{display:block}
   .dark .theme-toggle .sun{display:block} .dark .theme-toggle .moon{display:none}
 
-  /* motion tabs — segmented control switching Outbound / Partnerships */
-  .mode-tabs{display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:14px 16px; border-bottom:1px solid var(--line)}
-  .mode-tab{display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--muted); cursor:pointer; transition:background .12s,border-color .12s,color .12s; text-align:left}
-  .mode-tab:hover{background:var(--panel-2)}
-  .mode-tab.active{background:var(--clay); border-color:var(--clay); color:var(--primary-fg)}
-  .mode-tab .mt{font-family:var(--disp); font-weight:600; font-size:13px; letter-spacing:-.01em; display:flex; align-items:center; gap:6px}
-  .mode-tab .ms{font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; opacity:.7}
-  .mode-tab.active .ms{opacity:.85}
-  .mode-tab .cnt{display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:999px; font-family:var(--mono); font-size:10px; font-weight:500; background:var(--panel-2); color:var(--muted)}
-  .mode-tab.active .cnt{background:color-mix(in srgb,var(--primary-fg) 22%,transparent); color:var(--primary-fg)}
-
-  .co-card{padding:16px 20px; border-bottom:1px solid var(--line)}
+  .co-card{padding:14px 20px 15px; border-bottom:1px solid var(--line)}
   .co-card .lbl{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
-  .co-card .nm{font-family:var(--disp); font-weight:600; font-size:16px; margin-top:7px; letter-spacing:-.01em}
-  .co-card .de{font-size:12.5px; color:var(--muted); margin-top:5px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
-  .co-card .edit{margin-top:11px; font-family:var(--body); font-weight:500; font-size:12px; color:var(--sky); background:none; border:0; padding:0; cursor:pointer}
-  .co-card .edit:hover{text-decoration:underline}
+  .co-card .nm-row{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:6px}
+  .co-card .nm{font-family:var(--disp); font-weight:600; font-size:16px; letter-spacing:-.01em}
+  .co-card .site{font-family:var(--mono); font-size:10.5px; color:var(--dim); margin-top:2px}
+  .icon-btn{display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:1px solid transparent; border-radius:7px; background:transparent; color:var(--dim); cursor:pointer; flex:none; transition:background .12s,color .12s,border-color .12s}
+  .icon-btn:hover{background:var(--panel-2); color:var(--text); border-color:var(--line)}
+  .icon-btn svg{width:13px; height:13px}
 
   .find-wrap{padding:16px 20px}
-  .rail-label{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); padding:8px 20px 8px; display:flex; justify-content:space-between; align-items:center}
+  .rail-label{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); padding:8px 20px 8px; display:flex; justify-content:space-between; align-items:center; position:relative}
+  .rail-label .lg{display:inline-flex; align-items:center; gap:5px}
   .contacts{overflow-y:auto; flex:1; min-height:0; padding:0 8px 8px}
 
   .contact{width:100%; text-align:left; background:transparent; border:1px solid transparent; border-radius:10px; color:inherit; cursor:pointer; padding:11px 12px; display:block; transition:background .12s,border-color .12s}
@@ -130,8 +132,14 @@
   .tag.direct{color:var(--sky); border-color:color-mix(in srgb,var(--sky) 35%,transparent); background:color-mix(in srgb,var(--sky) 10%,transparent)}
   .tag.compet{color:var(--amber); border-color:color-mix(in srgb,var(--amber) 35%,transparent); background:color-mix(in srgb,var(--amber) 10%,transparent)}
 
-  /* market discovery — competitors + summary in the rail */
-  .market-note{padding:0 20px 12px; color:var(--muted); font-size:12px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden}
+  /* market discovery — competitor pills + market brief popover */
+  .info-btn{display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; border:0; border-radius:6px; background:transparent; color:var(--dim); cursor:pointer; transition:background .12s,color .12s}
+  .info-btn:hover,.info-btn.open{background:var(--panel-2); color:var(--text)}
+  .info-btn svg{width:13px; height:13px}
+  .market-pop{position:absolute; top:calc(100% - 3px); left:12px; right:12px; z-index:60; background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-lg); padding:14px 16px 15px; font-family:var(--body); font-size:12px; line-height:1.55; letter-spacing:-.006em; text-transform:none; color:var(--muted); animation:popIn .16s cubic-bezier(.2,.8,.2,1)}
+  .market-pop .mp-head{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); margin-bottom:8px}
+  .market-pop .mp-body{max-height:min(46vh,320px); overflow-y:auto; padding-right:2px}
+  @keyframes popIn{from{opacity:0; transform:translateY(-5px) scale(.985)}to{opacity:1; transform:none}}
   .comp-pills{display:flex; flex-wrap:wrap; gap:6px; padding:2px 16px 12px}
   .comp-pill{font-family:var(--mono); font-size:10.5px; padding:4px 9px; border-radius:999px; border:1px solid var(--line); background:var(--panel-2); color:var(--muted); cursor:pointer; transition:background .12s,border-color .12s,color .12s}
   .comp-pill:hover{border-color:var(--clay); color:var(--text)}
@@ -267,28 +275,26 @@
   .sent-note{color:var(--ok); font-family:var(--mono); font-size:12px; display:flex; align-items:center; gap:6px}
 
   /* scrollbars */
-  .stage::-webkit-scrollbar,.contacts::-webkit-scrollbar{width:10px}
-  .stage::-webkit-scrollbar-thumb,.contacts::-webkit-scrollbar-thumb{background:var(--line); border-radius:999px; border:3px solid var(--background)}
-  .contacts::-webkit-scrollbar-thumb{border-color:var(--panel)}
+  .stage::-webkit-scrollbar,.contacts::-webkit-scrollbar,.mp-body::-webkit-scrollbar{width:10px}
+  .stage::-webkit-scrollbar-thumb,.contacts::-webkit-scrollbar-thumb,.mp-body::-webkit-scrollbar-thumb{background:var(--line); border-radius:999px; border:3px solid var(--background)}
+  .contacts::-webkit-scrollbar-thumb,.mp-body::-webkit-scrollbar-thumb{border-color:var(--panel)}
 
   @media (max-width:1000px){.shell{grid-template-columns:1fr; height:auto}.rail{border-right:0; border-bottom:1px solid var(--line)}.contacts{max-height:240px}.grid{grid-template-columns:1fr}.stage{padding:24px 20px 60px}}
+  @media (max-width:640px){.topbar h1{display:none}.seg button{padding:0 11px}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
 <body>
+<header class="topbar">
+  <div class="brand-pill glass"><span class="dot"></span><h1>GTM Console</h1></div>
+  <nav class="seg glass" id="seg" style="display:none" aria-label="GTM motion"></nav>
+  <button class="theme-toggle glass" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark">
+    <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
 <div class="shell">
-  <aside class="rail">
-    <div class="brand">
-      <div class="brand-mark"><span class="dot"></span>
-        <div><h1>GTM Console</h1><div class="sub">Autonomous acquisition agent</div></div>
-      </div>
-      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark">
-        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-      </button>
-    </div>
-    <div id="rail-body"></div>
-  </aside>
+  <aside class="rail"><div id="rail-body"></div></aside>
   <main class="stage" id="stage"></main>
 </div>
 
@@ -334,6 +340,7 @@ let STATE = {company:null, modes:{outbound:emptyMode(), partnerships:emptyMode()
 let activeMode = 'outbound';
 let selected = {outbound:null, partnerships:null};  // lead_id per mode
 let compFilter = null;   // outbound: filter targets to one competitor's clients
+let marketOpen = false;  // outbound: market-brief popover visibility
 let editing = false;
 let poll = null;
 let modePicked = false;
@@ -357,7 +364,7 @@ async function refresh(){
   if(!busy && poll){ clearInterval(poll); poll = null; }
 }
 
-function switchMode(m){ if(m===activeMode) return; activeMode=m; audioEl.pause(); render(); }
+function switchMode(m){ if(m===activeMode) return; activeMode=m; marketOpen=false; audioEl.pause(); render(); }
 
 /* ---------- actions ---------- */
 async function saveCompany(ev){
@@ -387,6 +394,7 @@ async function discover(depth){
   if(!poll) poll = setInterval(refresh, 2500);
 }
 function filterComp(name){ compFilter = (compFilter===name)?null:name; render(); }
+function toggleMarket(ev){ ev.stopPropagation(); marketOpen = !marketOpen; renderRail(); }
 async function buildLead(id){
   const m = activeMode;
   await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lead_id:id, mode:m})});
@@ -402,6 +410,7 @@ function selectLead(id){ selected[activeMode]=id; audioEl.pause(); render(); }
 
 /* ---------- render ---------- */
 function render(){
+  renderSeg();
   renderRail();
   const stage = document.getElementById('stage');
   if(!STATE.company || editing){ stage.innerHTML = companyForm(); wireForm(); return; }
@@ -412,14 +421,14 @@ function render(){
   stage.innerHTML = noLeadsView();
 }
 
-function modeTabs(){
-  return `<div class="mode-tabs">${MODES.map(m=>{
+function renderSeg(){
+  const el = document.getElementById('seg');
+  if(!STATE.company){ el.style.display='none'; el.innerHTML=''; return; }
+  el.style.display='';
+  el.innerHTML = MODES.map(m=>{
     const md = MODE_META[m], n = (STATE.modes[m]&&STATE.modes[m].leads.length)||0;
-    return `<button class="mode-tab ${m===activeMode?'active':''}" onclick="switchMode('${m}')">
-      <div class="mt">${esc(md.tab)}${n?`<span class="cnt">${n}</span>`:''}</div>
-      <div class="ms">${esc(md.sub)}</div>
-    </button>`;
-  }).join('')}</div>`;
+    return `<button class="${m===activeMode?'active':''}" onclick="switchMode('${m}')" title="${esc(md.sub)}">${esc(md.tab)}${n?`<span class="cnt">${n}</span>`:''}</button>`;
+  }).join('');
 }
 
 function srcBadge(l){
@@ -459,25 +468,30 @@ function renderRail(){
          ${m.finding?'<span class="spin"></span> Scanning…':'⟳ '+md.find}
        </button>`;
 
-  // outbound: market summary + competitor pills
+  // outbound: competitor pills; the market summary lives in an on-demand popover
   const market = outbound ? m.market : null;
   const comps = (market && market.competitors) || [];
-  const marketBlock = outbound && (market||comps.length) ? `
-    ${market&&market.summary?`<div class="market-note">${esc(market.summary)}</div>`:''}
+  const brief = !!(market && market.summary);
+  const infoBtn = brief ? `<button class="info-btn ${marketOpen?'open':''}" onclick="toggleMarket(event)" title="Market brief" aria-label="Market brief" aria-expanded="${marketOpen}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg></button>` : '';
+  const pop = brief && marketOpen ? `<div class="market-pop" id="marketPop"><div class="mp-head">Market brief</div><div class="mp-body">${esc(market.summary)}</div></div>` : '';
+  const marketBlock = outbound && (comps.length || brief) ? `
+    <div class="rail-label"><span class="lg">${comps.length?'Competitors':'Market'}${infoBtn}</span><span>${comps.length||''}</span>${pop}</div>
     ${comps.length?`
-      <div class="rail-label"><span>Competitors</span><span>${comps.length}</span></div>
       <div class="comp-pills">
         ${compFilter?`<button class="comp-pill" onclick="filterComp(null)">✕ clear</button>`:''}
         ${comps.map(cp=>`<button class="comp-pill ${compFilter===cp.name?'active':''}" onclick="filterComp('${esc(cp.name).replace(/'/g,"\\'")}')" title="${esc(cp.positioning||'')}">${esc(cp.name)}${cp.known_clients&&cp.known_clients.length?`<span class="cc">${cp.known_clients.length}</span>`:''}</button>`).join('')}
       </div>`:''}` : '';
 
   el.innerHTML = `
-    ${modeTabs()}
     <div class="co-card">
       <div class="lbl">Running outreach for</div>
-      <div class="nm">${esc(c.name)}</div>
-      <div class="de">${esc(c.description||'')}</div>
-      <button class="edit" onclick="editing=true;render()">Edit company</button>
+      <div class="nm-row">
+        <div>
+          <div class="nm">${esc(c.name)}</div>
+          ${c.website?`<div class="site">${esc(c.website)}</div>`:''}
+        </div>
+        <button class="icon-btn" onclick="editing=true;render()" title="Edit company" aria-label="Edit company"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></button>
+      </div>
     </div>
     <div class="find-wrap">${actions}</div>
     ${marketBlock}
@@ -710,6 +724,10 @@ function firstSentence(t){const m=t.match(/^[^.]+\./); return m?m[0]:t;}
 function initials(p){return ((p.first_name||'?')[0]+(p.last_name||'')[0]||'').toUpperCase();}
 function fmtTime(s){s=Math.floor(s||0);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* market brief popover — close on outside click / Escape */
+document.addEventListener('click', e=>{ if(marketOpen && !e.target.closest('#marketPop,.info-btn')){ marketOpen=false; renderRail(); } });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && marketOpen){ marketOpen=false; renderRail(); } });
 
 refresh();
 </script>
