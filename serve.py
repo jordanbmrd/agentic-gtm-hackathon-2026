@@ -120,7 +120,8 @@ def run_find(mode: str) -> None:
 def run_discover(mode: str, depth: str) -> None:
     """Outbound market discovery: competitors + tagged targets (quick or deep merge)."""
     company = Company(**load_company())
-    existing_raw = load_market(mode)
+    # quick = fresh map; deep ("go deeper") = extend the existing map (merge + dedup)
+    existing_raw = load_market(mode) if depth == "deep" else None
     existing = MarketMap(**existing_raw) if existing_raw else None
 
     async def go() -> MarketMap:
