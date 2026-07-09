@@ -268,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if path in ("/", "/index.html"):
             return self._file(WEB / "index.html", "text/html; charset=utf-8")
+        if path in ("/landing", "/landing.html"):
+            return self._file(WEB / "landing.html", "text/html; charset=utf-8")
         if path == "/api/state":
             return self._json(200, build_state())
         if path == "/api/retention":
