@@ -1,0 +1,10 @@
+.DS_Store
+.env
+.env.local
+.agents/
+.agentsout/
+.mcp.json
+.venv/
+__pycache__/
+node_modules/
+out/

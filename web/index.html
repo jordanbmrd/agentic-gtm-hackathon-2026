@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTM Console — Autonomous Acquisition Agent</title>
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+  /* Set theme before paint — light is the default. */
+  (function(){ try{ if(localStorage.getItem('theme')==='dark') document.documentElement.classList.add('dark'); }catch(e){} })();
+  function toggleTheme(){
+    var d = document.documentElement.classList.toggle('dark');
+    try{ localStorage.setItem('theme', d?'dark':'light'); }catch(e){}
+  }
+</script>
+<style>
+  /* ---- shadcn/ui token system (neutral) ---- */
+  :root{
+    --background:#ffffff;
+    --card:#ffffff;
+    --panel:#ffffff;          /* card surface */
+    --panel-2:#f4f4f5;        /* muted surface */
+    --line:#e4e4e7;           /* border */
+    --input:#e4e4e7;
+    --text:#09090b;           /* foreground */
+    --muted:#71717a;          /* muted foreground */
+    --dim:#a1a1aa;            /* fainter foreground */
+    --clay:#18181b;           /* primary */
+    --clay-deep:#000000;
+    --primary-fg:#fafafa;     /* primary foreground */
+    --ring:#18181b;
+    --sky:#2563eb;            /* link / info */
+    --ok:#16a34a;            /* success */
+    --amber:#b45309;         /* working / warning */
+    --danger:#dc2626;        /* urgent / destructive */
+    --shadow:0 1px 2px 0 rgba(9,9,11,.05);
+    --shadow-lg:0 10px 30px -12px rgba(9,9,11,.18);
+    --ink:#ffffff;           /* legacy alias → background */
+    --radius:10px;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace;
+    --disp:'Inter',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+  }
+  .dark{
+    --background:#09090b;
+    --card:#0c0c0f;
+    --panel:#0c0c0f;
+    --panel-2:#18181b;
+    --line:#26262b;
+    --input:#26262b;
+    --text:#fafafa;
+    --muted:#a1a1aa;
+    --dim:#71717a;
+    --clay:#fafafa;
+    --clay-deep:#e4e4e7;
+    --primary-fg:#18181b;
+    --ring:#d4d4d8;
+    --sky:#60a5fa;
+    --ok:#22c55e;
+    --amber:#f59e0b;
+    --danger:#ef4444;
+    --shadow:none;
+    --shadow-lg:0 10px 30px -12px rgba(0,0,0,.6);
+    --ink:#09090b;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--background); color:var(--text); font-family:var(--body); font-size:14px; line-height:1.5; letter-spacing:-.006em; -webkit-font-smoothing:antialiased; transition:background .2s ease,color .2s ease}
+  a{color:var(--sky); text-decoration:none} a:hover{text-decoration:underline}
+  ::selection{background:var(--clay); color:var(--primary-fg)}
+  button{font:inherit; color:inherit}
+  input,textarea{font:inherit}
+
+  .shell{display:grid; grid-template-columns:320px 1fr; height:100vh}
+  .rail{border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; background:var(--panel)}
+  .stage{min-height:0; overflow-y:auto; padding:34px 44px 90px; background:var(--background)}
+
+  /* rail */
+  .brand{padding:20px 20px 18px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:12px}
+  .brand-mark{display:flex; align-items:center; gap:10px}
+  .dot{width:8px; height:8px; border-radius:50%; background:var(--clay); box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 45%,transparent); animation:pulse 2.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--clay) 40%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .brand h1{font-family:var(--disp); font-weight:600; font-size:14.5px; letter-spacing:-.01em; margin:0}
+  .brand .sub{font-family:var(--mono); font-size:10px; color:var(--dim); letter-spacing:.12em; text-transform:uppercase; margin-top:6px}
+
+  .theme-toggle{display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px; border:1px solid var(--line); background:transparent; cursor:pointer; color:var(--muted); transition:background .15s,color .15s,border-color .15s; flex:none}
+  .theme-toggle:hover{background:var(--panel-2); color:var(--text)}
+  .theme-toggle svg{width:16px; height:16px}
+  .theme-toggle .sun{display:none} .theme-toggle .moon{display:block}
+  .dark .theme-toggle .sun{display:block} .dark .theme-toggle .moon{display:none}
+
+  .co-card{padding:16px 20px; border-bottom:1px solid var(--line)}
+  .co-card .lbl{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim)}
+  .co-card .nm{font-family:var(--disp); font-weight:600; font-size:16px; margin-top:7px; letter-spacing:-.01em}
+  .co-card .de{font-size:12.5px; color:var(--muted); margin-top:5px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .co-card .edit{margin-top:11px; font-family:var(--body); font-weight:500; font-size:12px; color:var(--sky); background:none; border:0; padding:0; cursor:pointer}
+  .co-card .edit:hover{text-decoration:underline}
+
+  .find-wrap{padding:16px 20px}
+  .rail-label{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); padding:8px 20px 8px; display:flex; justify-content:space-between; align-items:center}
+  .contacts{overflow-y:auto; flex:1; min-height:0; padding:0 8px 8px}
+
+  .contact{width:100%; text-align:left; background:transparent; border:1px solid transparent; border-radius:10px; color:inherit; cursor:pointer; padding:11px 12px; display:block; transition:background .12s,border-color .12s}
+  .contact:hover{background:var(--panel-2)}
+  .contact.active{background:var(--panel-2); border-color:var(--line)}
+  .contact .co{font-family:var(--disp); font-weight:600; font-size:14px; letter-spacing:-.01em; display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+  .contact .co .sc{font-family:var(--mono); font-size:12px; font-weight:500; color:var(--text)}
+  .contact .meta{font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:7px; display:flex; gap:6px; align-items:center; flex-wrap:wrap}
+
+  /* badges */
+  .tag{display:inline-flex; align-items:center; font-family:var(--mono); font-size:10px; letter-spacing:.02em; text-transform:capitalize; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted); background:var(--panel-2)}
+  .tag.now{color:var(--danger); border-color:color-mix(in srgb,var(--danger) 35%,transparent); background:color-mix(in srgb,var(--danger) 10%,transparent)}
+  .state-chip{display:inline-flex; align-items:center; font-family:var(--mono); font-size:9.5px; letter-spacing:.04em; text-transform:uppercase; color:var(--dim)}
+  .state-chip.ready{color:var(--ok)} .state-chip.building{color:var(--amber)}
+
+  /* buttons — shadcn variants */
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; font-family:var(--body); font-weight:500; font-size:13px; letter-spacing:-.005em; height:38px; padding:0 16px; border-radius:8px; border:1px solid transparent; background:var(--clay); color:var(--primary-fg); cursor:pointer; transition:opacity .15s,background .15s,border-color .15s,color .15s; width:100%; white-space:nowrap}
+  .btn:hover:not(:disabled){opacity:.9}
+  .btn:focus-visible{outline:2px solid var(--ring); outline-offset:2px}
+  .btn:disabled{opacity:.5; cursor:default}
+  .btn.ghost{background:transparent; border-color:var(--line); color:var(--text)}
+  .btn.ghost:hover:not(:disabled){background:var(--panel-2); opacity:1}
+  .btn.sm{height:34px; padding:0 13px; font-size:12.5px; width:auto}
+  .btn svg{width:15px; height:15px}
+  .spin{width:13px; height:13px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* stage header */
+  .head{display:flex; justify-content:space-between; align-items:flex-start; gap:24px; margin-bottom:28px; flex-wrap:wrap}
+  .eyebrow{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+  .head h2{font-family:var(--disp); font-weight:600; font-size:clamp(24px,3vw,34px); line-height:1.05; margin:10px 0 0; letter-spacing:-.025em}
+  .head .dom{font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:8px}
+  .urgency{display:inline-flex; align-items:center; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:capitalize; padding:6px 11px; border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--panel-2); white-space:nowrap}
+  .urgency.now{color:var(--danger); border-color:color-mix(in srgb,var(--danger) 35%,transparent); background:color-mix(in srgb,var(--danger) 10%,transparent)}
+
+  /* pipeline trace */
+  .trace{position:relative; border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); box-shadow:var(--shadow); padding:24px 26px 22px; margin-bottom:24px; overflow:hidden}
+  .rail-line{position:absolute; left:48px; right:48px; top:62px; height:2px; background:var(--line)}
+  .rail-line .beam{position:absolute; top:0; left:0; height:2px; width:22%; background:linear-gradient(90deg,transparent,var(--clay),transparent); animation:sweep 3.4s cubic-bezier(.7,0,.3,1) infinite}
+  @keyframes sweep{0%{left:-22%}100%{left:100%}}
+  .stations{position:relative; display:grid; grid-template-columns:repeat(5,1fr)}
+  .stn{position:relative; text-align:center}
+  .stn .idx{font-family:var(--mono); font-size:10px; color:var(--dim); letter-spacing:.08em}
+  .stn .node{width:42px; height:42px; margin:8px auto 0; border-radius:50%; border:1px solid var(--line); background:var(--background); display:flex; align-items:center; justify-content:center; position:relative; z-index:2; color:var(--muted); transition:.25s}
+  .stn.on .node{border-color:var(--clay); background:var(--clay); color:var(--primary-fg)}
+  .stn.active .node{border-color:var(--amber); color:var(--amber); box-shadow:0 0 0 0 color-mix(in srgb,var(--amber) 45%,transparent); animation:ping 1.4s infinite}
+  @keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--amber) 40%,transparent)}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+  .stn.off .node{opacity:.45}
+  .stn .node svg{width:19px; height:19px}
+  .stn .name{font-family:var(--disp); font-weight:500; font-size:12.5px; margin-top:11px; letter-spacing:-.01em}
+  .stn .status{font-family:var(--mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; margin-top:5px; color:var(--dim)}
+  .stn.on .status{color:var(--ok)} .stn.active .status{color:var(--amber)}
+
+  /* panels — shadcn card */
+  .grid{display:grid; grid-template-columns:1.35fr 1fr; gap:20px; align-items:start}
+  .panel{border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); box-shadow:var(--shadow); padding:22px}
+  .panel h3{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:0 0 18px; display:flex; align-items:center; gap:8px}
+  .panel h3 .n{color:var(--text); font-weight:600}
+
+  .signal-top{display:flex; gap:22px; align-items:center}
+  .gauge{position:relative; width:104px; height:104px; flex:none}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge .val{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+  .gauge .val b{font-family:var(--disp); font-weight:700; font-size:29px; line-height:1; letter-spacing:-.02em}
+  .gauge .val span{font-family:var(--mono); font-size:8.5px; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; margin-top:4px}
+  .signal-top .type{font-family:var(--mono); font-size:10.5px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase}
+  .signal-top .angle-lead{font-family:var(--disp); font-weight:500; font-size:16px; line-height:1.4; margin-top:9px; letter-spacing:-.01em}
+  .prose{color:var(--muted); line-height:1.62; margin:16px 0 0}
+  .divide{height:1px; background:var(--line); margin:18px 0}
+  .kicker{font-family:var(--mono); font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin-bottom:8px}
+
+  .person{display:flex; align-items:center; gap:14px}
+  .avatar{width:46px; height:46px; border-radius:10px; background:var(--clay); color:var(--primary-fg); font-family:var(--disp); font-weight:600; font-size:17px; display:flex; align-items:center; justify-content:center; flex:none}
+  .person .nm{font-family:var(--disp); font-weight:600; font-size:16.5px; letter-spacing:-.01em}
+  .person .tt{font-size:12.5px; color:var(--muted); margin-top:2px}
+  .fields{margin-top:18px; display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden}
+  .field{background:var(--panel); padding:11px 14px; display:flex; justify-content:space-between; align-items:center; gap:12px}
+  .field .k{font-family:var(--mono); font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim)}
+  .field .v{font-family:var(--mono); font-size:12.5px; text-align:right; word-break:break-all}
+  .pill{display:inline-flex; align-items:center; font-family:var(--mono); font-size:9px; letter-spacing:.04em; text-transform:uppercase; padding:2px 7px; border-radius:999px; margin-left:8px}
+  .pill.ok{background:color-mix(in srgb,var(--ok) 14%,transparent); color:var(--ok)} .pill.hi{background:var(--panel-2); color:var(--muted)}
+
+  .lp-frame{border:1px solid var(--line); border-radius:10px; height:172px; background:var(--panel-2); display:flex; align-items:center; justify-content:center; text-align:center; flex-direction:column; gap:12px; margin-bottom:14px; position:relative; overflow:hidden}
+  .lp-frame .glow{position:absolute; width:200px; height:200px; border-radius:50%; background:radial-gradient(circle,color-mix(in srgb,var(--clay) 12%,transparent),transparent 70%); top:-56px; right:-40px}
+  .lp-frame .t{font-family:var(--disp); font-weight:600; font-size:18px; z-index:1; padding:0 20px; letter-spacing:-.015em}
+  .row{display:flex; gap:10px; margin-top:2px}
+
+  .player{display:flex; align-items:center; gap:16px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:13px 15px}
+  .play{width:44px; height:44px; border-radius:50%; border:1px solid var(--clay); background:var(--clay); color:var(--primary-fg); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; transition:opacity .15s}
+  .play:hover{opacity:.9} .play svg{width:17px; height:17px}
+  .wave{flex:1; display:flex; align-items:center; gap:2px; height:38px}
+  .wave i{flex:1; background:var(--line); border-radius:2px; min-height:3px; transition:background .1s}
+  .wave i.hot{background:var(--clay)}
+  .time{font-family:var(--mono); font-size:11px; color:var(--muted); white-space:nowrap; min-width:44px; text-align:right}
+  .lang-badge{font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:2px 8px; margin-left:auto; background:var(--panel-2)}
+  .script{margin-top:16px; color:var(--muted); line-height:1.68; font-size:13px}
+  .script .open{color:var(--text); font-weight:500}
+  details.vm{margin-top:14px}
+  details.vm summary{font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); cursor:pointer; list-style:none}
+  details.vm summary::-webkit-details-marker{display:none}
+  details.vm summary::before{content:'+ '; color:var(--text)}
+  details.vm[open] summary::before{content:'– '}
+  details.vm p{color:var(--muted); font-size:12.5px; line-height:1.6; margin-top:10px; padding-left:12px; border-left:2px solid var(--line)}
+
+  .build-cta{border:1px dashed var(--line); border-radius:var(--radius); padding:30px; text-align:center; background:var(--panel)}
+  .build-cta p{color:var(--muted); margin:0 0 18px; line-height:1.6}
+  .build-cta .btn{max-width:280px; margin:0 auto}
+
+  /* form / empty */
+  .center{max-width:640px; margin:6vh auto 0}
+  .center h2{font-family:var(--disp); font-weight:600; font-size:clamp(26px,3.4vw,36px); letter-spacing:-.03em; margin:14px 0 8px; line-height:1.06}
+  .center .lede{color:var(--muted); font-size:15px; line-height:1.6; max-width:520px}
+  .form{margin-top:28px; display:grid; gap:18px}
+  .form label{display:block}
+  .form .flabel{font-family:var(--body); font-weight:500; font-size:13px; color:var(--text); margin-bottom:8px}
+  .form input,.form textarea{width:100%; background:transparent; border:1px solid var(--input); border-radius:8px; color:var(--text); padding:10px 12px; resize:vertical; transition:border-color .12s,box-shadow .12s}
+  .form input::placeholder,.form textarea::placeholder{color:var(--dim)}
+  .form input:focus,.form textarea:focus{outline:none; border-color:var(--ring); box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 12%,transparent)}
+  .form textarea{min-height:74px}
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  .form-actions{display:flex; gap:14px; align-items:center; margin-top:6px}
+  .form-actions .btn{width:auto}
+  .quickfill{font-family:var(--body); font-weight:500; font-size:13px; color:var(--sky); background:none; border:0; cursor:pointer}
+  .quickfill:hover{text-decoration:underline}
+
+  .empty{display:flex; flex-direction:column; align-items:center; justify-content:center; height:70vh; text-align:center; color:var(--muted); gap:16px}
+  .empty .big{font-family:var(--disp); font-weight:600; font-size:21px; color:var(--text); letter-spacing:-.02em}
+  .errbox{border:1px solid color-mix(in srgb,var(--danger) 35%,transparent); background:color-mix(in srgb,var(--danger) 8%,transparent); color:var(--danger); font-family:var(--mono); font-size:12px; border-radius:8px; padding:12px 14px; margin-top:14px}
+
+  /* modal — shadcn dialog */
+  .overlay{position:fixed; inset:0; background:color-mix(in srgb,var(--text) 45%,transparent); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center; padding:24px; z-index:50}
+  .modal{width:min(620px,100%); background:var(--panel); border:1px solid var(--line); border-radius:14px; overflow:hidden; box-shadow:var(--shadow-lg)}
+  .modal-head{padding:16px 20px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center}
+  .modal-head .t{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+  .modal-head .x{background:none; border:0; color:var(--muted); cursor:pointer; font-size:20px; line-height:1; padding:0 2px}
+  .modal-head .x:hover{color:var(--text)}
+  .mail{padding:20px}
+  .mail .mrow{display:flex; gap:10px; font-family:var(--mono); font-size:12px; padding:8px 0; border-bottom:1px solid var(--line)}
+  .mail .mrow .mk{color:var(--dim); width:64px; flex:none; text-transform:uppercase; letter-spacing:.06em; font-size:10px; padding-top:2px}
+  .mail .mbody{white-space:pre-wrap; color:var(--muted); line-height:1.6; margin-top:16px; font-size:13.5px}
+  .modal-foot{padding:14px 20px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:12px}
+  .sent-note{color:var(--ok); font-family:var(--mono); font-size:12px; display:flex; align-items:center; gap:6px}
+
+  /* scrollbars */
+  .stage::-webkit-scrollbar,.contacts::-webkit-scrollbar{width:10px}
+  .stage::-webkit-scrollbar-thumb,.contacts::-webkit-scrollbar-thumb{background:var(--line); border-radius:999px; border:3px solid var(--background)}
+  .contacts::-webkit-scrollbar-thumb{border-color:var(--panel)}
+
+  @media (max-width:1000px){.shell{grid-template-columns:1fr; height:auto}.rail{border-right:0; border-bottom:1px solid var(--line)}.contacts{max-height:240px}.grid{grid-template-columns:1fr}.stage{padding:24px 20px 60px}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand">
+      <div class="brand-mark"><span class="dot"></span>
+        <div><h1>GTM Console</h1><div class="sub">Autonomous acquisition agent</div></div>
+      </div>
+      <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle light / dark">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+    <div id="rail-body"></div>
+  </aside>
+  <main class="stage" id="stage"></main>
+</div>
+
+<div id="modal-root"></div>
+<audio id="audio"></audio>
+
+<script>
+const STATIONS = [
+  {key:'signal', name:'Signal', role:'Sillage', icon:'<circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="8" opacity=".35"/>'},
+  {key:'contact', name:'Decision-maker', role:'Claude + FullEnrich', icon:'<circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>'},
+  {key:'page', name:'Landing page', role:'Gamma', icon:'<rect x="4" y="4" width="16" height="16" rx="2" opacity=".4"/><path d="M4 9h16M8 4v16" opacity=".7"/>'},
+  {key:'voice', name:'Voice pitch', role:'Gradium', icon:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15 9a4 4 0 0 1 0 6" opacity=".6"/>'},
+  {key:'email', name:'Outreach', role:'Email + call', icon:'<path d="M4 6h16v12H4z" opacity=".4"/><path d="M4 7l8 6 8-6"/>'},
+];
+const EXAMPLE = {
+  name:'Anthropic',
+  description:'Anthropic builds Claude, the frontier AI model family powering the next generation of agentic products.',
+  website:'anthropic.com',
+  offer:'Claude API credits, technical enablement, and co-branded programs for a partner’s startups.',
+  target:'Top incubators, accelerators, VC platforms and startup ecosystems.'
+};
+
+let STATE = {company:null, finding:false, leads:[]};
+let selected = null;     // lead_id
+let editing = false;
+let poll = null;
+const audioEl = document.getElementById('audio');
+
+async function refresh(){
+  try{ STATE = await (await fetch('/api/state')).json(); }catch(e){}
+  render();
+  const busy = STATE.finding || STATE.leads.some(l=>l.building);
+  if(busy && !poll){ poll = setInterval(refresh, 2500); }
+  if(!busy && poll){ clearInterval(poll); poll = null; }
+}
+
+/* ---------- actions ---------- */
+async function saveCompany(ev){
+  ev.preventDefault();
+  const f = ev.target;
+  const payload = {name:f.name.value.trim(), description:f.description.value.trim(),
+    website:f.website.value.trim(), offer:f.offer.value.trim(), target:f.target.value.trim()};
+  if(!payload.name || !payload.description){ return; }
+  await fetch('/api/company',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  editing = false;
+  await refresh();
+  if(!STATE.leads.length) findLeads();
+}
+async function findLeads(){
+  await fetch('/api/find',{method:'POST'});
+  STATE.finding = true; selected = null; render();
+  if(!poll) poll = setInterval(refresh, 2500);
+}
+async function buildLead(id){
+  await fetch('/api/build',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lead_id:id})});
+  const l = STATE.leads.find(x=>x.lead_id===id); if(l){ l.building=true; l.phase='contact'; }
+  render();
+  if(!poll) poll = setInterval(refresh, 2500);
+}
+async function sendEmail(id){
+  const res = await fetch('/api/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lead_id:id})});
+  if(res.ok){ const l = STATE.leads.find(x=>x.lead_id===id); if(l&&l.campaign&&l.campaign.email) l.campaign.email.sent=true; openEmail(id); }
+}
+function selectLead(id){ selected=id; audioEl.pause(); render(); }
+
+/* ---------- render ---------- */
+function render(){
+  renderRail();
+  const stage = document.getElementById('stage');
+  if(!STATE.company || editing){ stage.innerHTML = companyForm(); wireForm(); return; }
+  if(selected){ const l = STATE.leads.find(x=>x.lead_id===selected); if(l){ renderLead(stage,l); return; } }
+  if(STATE.finding){ stage.innerHTML = findingView(); return; }
+  if(STATE.leads.length){ selected = STATE.leads[0].lead_id; return render(); }
+  stage.innerHTML = noLeadsView();
+}
+
+function renderRail(){
+  const el = document.getElementById('rail-body');
+  if(!STATE.company){ el.innerHTML=''; return; }
+  const c = STATE.company;
+  const list = STATE.leads.map(l=>{
+    const now = l.urgency==='act_now';
+    const st = l.building ? `<span class="state-chip building">building</span>`
+             : (l.campaign && l.campaign.status==='ready') ? `<span class="state-chip ready">● ready</span>` : '';
+    return `<button class="contact ${l.lead_id===selected?'active':''}" onclick="selectLead('${l.lead_id}')">
+      <div class="co"><span>${esc(l.company_name)}</span><span class="sc">${l.score??'--'}</span></div>
+      <div class="meta"><span class="tag ${now?'now':''}">${fmtType(l.signal_type)}</span>${st}</div>
+    </button>`;
+  }).join('');
+  el.innerHTML = `
+    <div class="co-card">
+      <div class="lbl">Running outreach for</div>
+      <div class="nm">${esc(c.name)}</div>
+      <div class="de">${esc(c.description||'')}</div>
+      <button class="edit" onclick="editing=true;render()">Edit company</button>
+    </div>
+    <div class="find-wrap">
+      <button class="btn" onclick="findLeads()" ${STATE.finding?'disabled':''}>
+        ${STATE.finding?'<span class="spin"></span> Scanning…':'⟳ Find warm leads'}
+      </button>
+    </div>
+    <div class="rail-label"><span>Warm leads</span><span>${STATE.leads.length||''}</span></div>
+    <div class="contacts">${list || `<div style="padding:14px 12px;color:var(--dim);font-size:12px">No leads yet.</div>`}</div>`;
+}
+
+function companyForm(){
+  const c = STATE.company || {};
+  return `<div class="center">
+    <div class="eyebrow">Step 1 · Your company</div>
+    <h2>Who are we prospecting for?</h2>
+    <p class="lede">Tell the agent about your company. It uses this to find organizations with a live intent signal that opens a strategic-partnership conversation — and to write every touchpoint in your voice.</p>
+    <form class="form" id="cform">
+      <div class="two">
+        <label><div class="flabel">Company name</div><input name="name" value="${esc(c.name||'')}" placeholder="Acme AI" required></label>
+        <label><div class="flabel">Website</div><input name="website" value="${esc(c.website||'')}" placeholder="acme.ai"></label>
+      </div>
+      <label><div class="flabel">What you do</div><textarea name="description" placeholder="One or two sentences on what your company does." required>${esc(c.description||'')}</textarea></label>
+      <label><div class="flabel">What you offer a partner</div><textarea name="offer" placeholder="Credits, a program, an integration, co-marketing…">${esc(c.offer||'')}</textarea></label>
+      <label><div class="flabel">Ideal partner profile</div><input name="target" value="${esc(c.target||'')}" placeholder="Incubators, accelerators, ecosystems…"></label>
+      <div class="form-actions">
+        <button class="btn" type="submit">Save &amp; find leads →</button>
+        <button class="quickfill" type="button" onclick="fillExample()">Use Anthropic example</button>
+        ${STATE.company?`<button class="quickfill" type="button" onclick="editing=false;render()">Cancel</button>`:''}
+      </div>
+    </form>
+  </div>`;
+}
+function wireForm(){ const f=document.getElementById('cform'); if(f) f.addEventListener('submit',saveCompany); }
+function fillExample(){ const f=document.getElementById('cform'); for(const k in EXAMPLE) if(f[k]) f[k].value=EXAMPLE[k]; }
+
+function findingView(){
+  return `<div class="empty">
+    <div class="spin" style="width:26px;height:26px;color:var(--clay)"></div>
+    <div class="big">Scanning for warm leads…</div>
+    <div>Claude is scoring intent signals for ${esc(STATE.company.name)}. This takes ~30–60 seconds.</div>
+    ${STATE.find_error?`<div class="errbox">${esc(STATE.find_error)}</div>`:''}
+  </div>`;
+}
+function noLeadsView(){
+  return `<div class="empty">
+    <div class="big">No warm leads yet</div>
+    <div>Run a scan to surface organizations with a live intent signal.</div>
+    <button class="btn sm" onclick="findLeads()">⟳ Find warm leads</button>
+    ${STATE.find_error?`<div class="errbox">${esc(STATE.find_error)}</div>`:''}
+  </div>`;
+}
+
+function renderLead(stage, l){
+  const c = l.campaign, s = l, now = s.urgency==='act_now';
+  const phase = l.building ? l.phase : (c && c.phase);
+  const done = {
+    signal:true,
+    contact: !!(c && c.contact),
+    page: !!(c && c.landing_page && c.landing_page.url),
+    voice: !!l.audio,
+    email: !!(c && c.email),
+  };
+  const order = ['signal','contact','page','voice','email'];
+  const stations = STATIONS.map((st,i)=>{
+    const on = done[st.key];
+    const active = l.building && phase===st.key;
+    return `<div class="stn ${on?'on':(active?'active':'off')}">
+      <div class="idx">0${i+1}</div>
+      <div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${st.icon}</svg></div>
+      <div class="name">${st.name}</div>
+      <div class="status">${on?'● done':(active?'⟳ working':'○ —')}</div>
+    </div>`;
+  }).join('');
+  const score=s.score??0, circ=2*Math.PI*46, off=circ*(1-score/100);
+
+  const built = c && c.status==='ready';
+  const rightCol = !c ? buildCta(l) : (l.building ? buildingPanels(l) : builtPanels(l));
+
+  stage.innerHTML = `
+    <div class="head">
+      <div>
+        <div class="eyebrow">${fmtType(s.signal_type)} · warm lead</div>
+        <h2>${esc(s.company_name)}</h2>
+        <div class="dom">${esc(s.company_domain||'')}</div>
+      </div>
+      <div class="urgency ${now?'now':''}">${now?'▲ ':''}${esc((s.urgency||'monitor').replace('_',' '))}</div>
+    </div>
+    <div class="trace"><div class="rail-line">${l.building?'<div class="beam"></div>':''}</div><div class="stations">${stations}</div></div>
+    <div class="grid">
+      <section class="panel">
+        <h3><span class="n">01</span> Signal — Claude's verdict</h3>
+        <div class="signal-top">
+          <div class="gauge"><svg width="104" height="104" viewBox="0 0 104 104">
+            <circle cx="52" cy="52" r="46" fill="none" stroke="var(--line)" stroke-width="6"/>
+            <circle cx="52" cy="52" r="46" fill="none" stroke="var(--clay)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ}" id="gaugeArc"/>
+          </svg><div class="val"><b>${score}</b><span>score</span></div></div>
+          <div><div class="type">${fmtType(s.signal_type)}</div>
+          <div class="angle-lead">${esc(firstSentence(s.partnership_angle||''))}</div></div>
+        </div>
+        <p class="prose">${esc(s.summary||'')}</p>
+        ${s.partnership_angle?`<div class="divide"></div><div class="kicker">Partnership angle</div><p class="prose" style="margin-top:0">${esc(s.partnership_angle)}</p>`:''}
+      </section>
+      <div style="display:grid;gap:20px">${rightCol}</div>
+    </div>`;
+
+  requestAnimationFrame(()=>{const a=document.getElementById('gaugeArc'); if(a){a.style.transition='stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)'; a.style.strokeDashoffset=off;}});
+  if(built) wireAudio(l);
+}
+
+function buildCta(l){
+  return `<div class="build-cta">
+    <p>Build the full campaign for <b>${esc(l.company_name)}</b>: find the decision-maker &amp; their contact, generate a co-branded landing page, write the voice pitch, and draft the email.</p>
+    <button class="btn" onclick="buildLead('${l.lead_id}')">▶ Build campaign</button>
+  </div>`;
+}
+function buildingPanels(l){
+  const labels={contact:'Finding the decision-maker & verified contact…',page:'Generating the co-branded landing page…',voice:'Writing & synthesizing the voice pitch…',email:'Drafting the outreach email…'};
+  return `<div class="panel"><h3><span class="n">▶</span> Building campaign</h3>
+    <div style="display:flex;align-items:center;gap:12px;color:var(--muted)"><span class="spin" style="color:var(--amber)"></span>${esc(labels[l.phase]||'Working…')}</div>
+    <p class="prose" style="font-size:12.5px">This runs live through FullEnrich, Gamma and Gradium — up to a couple of minutes.</p></div>`;
+}
+
+function builtPanels(l){
+  const c=l.campaign, ct=c.contact, d=c.decider, lp=c.landing_page, vs=c.voice_script, em=c.email;
+  const contact = `<section class="panel"><h3><span class="n">02</span> Decision-maker &amp; contact</h3>
+    ${ct||d?`
+      <div class="person"><div class="avatar">${initials(ct||d)}</div>
+        <div><div class="nm">${esc((ct||d).first_name)} ${esc((ct||d).last_name)}</div><div class="tt">${esc((ct||d).job_title||'')}</div></div></div>
+      <div class="fields">
+        ${field('Phone', ct&&ct.phone?`${esc(ct.phone)}${ct.phone_region?`<span class="pill hi">${esc(ct.phone_region)}</span>`:''}`:'—')}
+        ${field('Email', ct&&ct.email?`${esc(ct.email)}${ct.email_status?`<span class="pill ok">${esc(ct.email_status)}</span>`:''}`:'—')}
+        ${field('LinkedIn',(ct&&ct.linkedin_url)||(d&&d.linkedin_url)?`<a href="${esc((ct&&ct.linkedin_url)||d.linkedin_url)}" target="_blank">profile ↗</a>`:'—')}
+        ${d&&d.confidence?field('Confidence',`<span class="pill hi">${esc(d.confidence)}</span>`):''}
+      </div>
+      ${d&&d.evidence?`<div class="divide"></div><div class="kicker">Evidence (web search)</div><p class="prose" style="margin-top:0;font-size:12.5px">${esc(d.evidence)}</p>`:''}
+    `:`<p class="prose">No decision-maker identified.</p>`}</section>`;
+
+  const landing = `<section class="panel"><h3><span class="n">03</span> Landing page — Gamma</h3>
+    <div class="lp-frame"><div class="glow"></div><div class="t">${esc(STATE.company.name)} × ${esc(c.signal.company_name)}</div></div>
+    <div class="row">
+      ${lp&&lp.url?`<a class="btn sm" style="flex:1" href="${esc(lp.url)}" target="_blank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg> Open page</a>`:`<span class="urgency" style="flex:1;text-align:center;justify-content:center">status: ${esc(lp?lp.status:'not generated')}</span>`}
+      <button class="btn sm ${em&&em.sent?'ghost':''}" style="flex:1" ${em?'':'disabled'} onclick="openEmail('${l.lead_id}')">
+        ${em&&em.sent?'✓ Email sent':'✉ Send by email'}
+      </button>
+    </div></section>`;
+
+  const voice = `<section class="panel"><h3><span class="n">04</span> Voice pitch — Gradium ${vs&&vs.language?`<span class="lang-badge">${esc(vs.language)}</span>`:''}</h3>
+    ${l.audio?`
+      <div class="player">
+        <button class="play" id="playBtn"><svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+        <div class="wave" id="wave">${Array.from({length:44}).map(()=>`<i style="height:${16+Math.random()*22}px"></i>`).join('')}</div>
+        <div class="time" id="time">0:00</div>
+      </div>
+      <button class="btn sm" style="margin-top:14px" id="callBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 2 6a2 2 0 0 1 2-2z"/></svg> Trigger call${ct&&ct.phone?` — ${esc(ct.phone)}`:''}</button>
+    `:`<span class="urgency">audio not available</span>`}
+    ${vs?`<div class="script"><span class="open">${esc(vs.opening_line||'')}</span> ${esc((vs.script||'').replace(vs.opening_line||'',''))}</div>`:''}
+    ${vs&&vs.voicemail_variant?`<details class="vm"><summary>Voicemail variant</summary><p>${esc(vs.voicemail_variant)}</p></details>`:''}
+  </section>`;
+
+  return contact + landing + voice;
+}
+
+/* email modal */
+function openEmail(id){
+  const l = STATE.leads.find(x=>x.lead_id===id); if(!l||!l.campaign||!l.campaign.email) return;
+  const em = l.campaign.email, ct=l.campaign.contact;
+  const to = em.to || (ct&&ct.email) || '—';
+  document.getElementById('modal-root').innerHTML = `
+    <div class="overlay" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-head"><div class="t">Outreach email · preview</div><button class="x" onclick="closeModal()">×</button></div>
+        <div class="mail">
+          <div class="mrow"><span class="mk">To</span><span>${esc(to)}</span></div>
+          <div class="mrow"><span class="mk">Subject</span><span style="color:var(--text)">${esc(em.subject||'')}</span></div>
+          <div class="mbody">${esc(em.body||'')}</div>
+        </div>
+        <div class="modal-foot">
+          ${em.sent?`<span class="sent-note">✓ Sent (simulated)</span><button class="btn sm ghost" onclick="closeModal()">Close</button>`
+                   :`<button class="btn sm ghost" onclick="closeModal()">Cancel</button><button class="btn sm" onclick="sendEmail('${id}')">Send email</button>`}
+        </div>
+      </div>
+    </div>`;
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+
+/* audio */
+function wireAudio(l){
+  if(!l.audio) return;
+  const btn=document.getElementById('playBtn'), icon=document.getElementById('playIcon'),
+        time=document.getElementById('time'), bars=[...document.querySelectorAll('#wave i')], call=document.getElementById('callBtn');
+  audioEl.src=l.audio; audioEl.currentTime=0;
+  const play='<path d="M8 5v14l11-7z"/>', pause='<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+  const toggle=()=>{ audioEl.paused?audioEl.play():audioEl.pause(); };
+  btn.onclick=toggle; if(call) call.onclick=()=>{ audioEl.currentTime=0; audioEl.play(); };
+  audioEl.onplay=()=>icon.innerHTML=pause; audioEl.onpause=()=>icon.innerHTML=play;
+  audioEl.onended=()=>{icon.innerHTML=play; bars.forEach(b=>b.classList.remove('hot'));};
+  audioEl.ontimeupdate=()=>{
+    const p=audioEl.duration?audioEl.currentTime/audioEl.duration:0;
+    time.textContent=fmtTime(audioEl.currentTime);
+    const hot=Math.floor(p*bars.length); bars.forEach((b,i)=>b.classList.toggle('hot',i<hot));
+  };
+}
+
+/* helpers */
+function field(k,v){return `<div class="field"><span class="k">${k}</span><span class="v">${v}</span></div>`;}
+function fmtType(t){return (t||'signal').replace(/_/g,' ');}
+function firstSentence(t){const m=t.match(/^[^.]+\./); return m?m[0]:t;}
+function initials(p){return ((p.first_name||'?')[0]+(p.last_name||'')[0]||'').toUpperCase();}
+function fmtTime(s){s=Math.floor(s||0);return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+refresh();
+</script>
+</body>
+</html>
