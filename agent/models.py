@@ -6,20 +6,36 @@ schemas, so the orchestrator never parses free text.
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
+
+# The two GTM motions the agent runs. Everything downstream (doctrine, decider
+# targeting, landing page, voice pitch, email ask) is parametrized by this.
+Mode = Literal["partnerships", "outbound"]
 
 
 # --------------------------------------------------------------- 0. Company
 class Company(BaseModel):
-    """The user's own company — the brand running the outreach (who WE are)."""
+    """The user's own company — the brand running the outreach (who WE are).
+
+    Carries two sets of go-to-market inputs so the same company can run both
+    motions: partnership fields (offer/target) and outbound-sales fields
+    (product/icp).
+    """
 
     name: str = Field(description="Company name")
     description: str = Field(description="What the company does, in one or two sentences")
     website: Optional[str] = Field(None, description="Primary website / domain")
+    # --- partnerships motion ---
     offer: Optional[str] = Field(None, description="What we concretely offer a partner (credits, program, integration…)")
     target: Optional[str] = Field(None, description="Ideal partner profile — who we want to reach")
+    # --- outbound-sales motion ---
+    product: Optional[str] = Field(None, description="What we sell — the product/solution and its core value")
+    icp: Optional[str] = Field(None, description="Ideal customer profile — the accounts we want to sell to")
+    geography: Optional[str] = Field(None, description="Target geography / zone (e.g. 'France', 'DACH', 'US')")
+    differentiators: Optional[str] = Field(None, description="What sets us apart from competitors")
+    contact_email: Optional[str] = Field(None, description="The seller's email — used to sign the outreach")
 
 
 # ---------------------------------------------------------------- 1. Sillage
@@ -34,13 +50,49 @@ class ScoredSignal(BaseModel):
     summary: str = Field(description="One-paragraph plain-language summary of the signal")
     score: int = Field(ge=0, le=100, description="Actionability score. people moves & company news rank highest")
     urgency: str = Field(description="'act_now' | 'this_week' | 'monitor'")
-    partnership_angle: str = Field(description="Why this signal opens a strategic-partnership conversation")
+    partnership_angle: str = Field(
+        description="The outreach angle: why this signal opens a conversation — a "
+        "strategic-partnership angle in partnerships mode, a concrete reason-to-buy in outbound mode"
+    )
+    # --- market-discovery metadata (outbound) ---
+    source: Optional[str] = Field(
+        None,
+        description="How we found this account: 'prospect_direct' (fits our ICP directly) or "
+        "'client_concurrent' (a current client of a competitor we could win)",
+    )
+    competitor: Optional[str] = Field(
+        None, description="If source is client_concurrent, the competitor whose client this is"
+    )
 
 
 class LeadList(BaseModel):
     """Claude's ranked shortlist of warm leads for the company."""
 
     leads: List[ScoredSignal] = Field(description="Warm leads, highest score first")
+
+
+# ------------------------------------------------------- 1b. Market discovery
+class Competitor(BaseModel):
+    """A competitor surfaced during market discovery (outbound motion)."""
+
+    name: str
+    website: Optional[str] = None
+    positioning: str = Field(description="One line on how they position / what they sell")
+    known_clients: List[str] = Field(
+        default_factory=list, description="Named clients of this competitor we could try to win"
+    )
+
+
+class MarketMap(BaseModel):
+    """Claude's map of the company's market: where it plays and who to go after."""
+
+    summary: str = Field(description="Short read of the market and where the opportunity is")
+    competitors: List[Competitor] = Field(
+        default_factory=list, description="The main competitors, with their known clients"
+    )
+    targets: List[ScoredSignal] = Field(
+        description="Target accounts — prospect_direct (fit ICP) and client_concurrent (competitor clients)"
+    )
 
 
 # ------------------------------------------------------------- 2. FullEnrich
@@ -84,6 +136,7 @@ class LandingPage(BaseModel):
     generation_id: str
     url: Optional[str] = None
     status: str = "pending"
+    title: Optional[str] = Field(None, description="The page title (mode-aware, from the Gamma brief)")
 
 
 # ---------------------------------------------------------------- 4. Gradium
@@ -111,6 +164,7 @@ class Campaign(BaseModel):
     """Final artifact: one warm lead turned into a multimodal campaign."""
 
     signal: ScoredSignal
+    mode: Mode = Field(default="partnerships", description="Which GTM motion produced this campaign")
     status: str = Field(default="scored", description="scored | building | ready | failed")
     phase: Optional[str] = Field(default=None, description="current build phase for the UI")
     decider: Optional[DeciderIdentity] = None

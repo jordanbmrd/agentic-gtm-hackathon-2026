@@ -26,7 +26,7 @@ from urllib.parse import unquote
 
 import httpx
 
-from agent.models import Campaign, Company, ScoredSignal
+from agent.models import Campaign, Company, MarketMap, ScoredSignal
 from agent.orchestrator import Orchestrator
 
 ROOT = Path(__file__).resolve().parent
@@ -34,12 +34,23 @@ OUT = ROOT / "out"
 WEB = ROOT / "web"
 OUT.mkdir(exist_ok=True)
 
+# The two GTM motions the console runs, each with its own lead list + find job.
+MODES = ("partnerships", "outbound")
+
 COMPANY_FILE = OUT / "_company.json"
-LEADS_FILE = OUT / "_leads.json"
+
+
+def leads_file(mode: str) -> Path:
+    return OUT / f"_leads_{mode}.json"
+
+
+def market_file(mode: str) -> Path:
+    return OUT / f"_market_{mode}.json"
+
 
 # ---- in-memory job state (guarded by _lock) ----
 _lock = threading.Lock()
-_finding = {"running": False, "error": None}
+_finding = {m: {"running": False, "error": None} for m in MODES}  # per mode
 _builds: dict[str, dict] = {}  # lead_id -> {running, phase, error}
 
 
@@ -55,8 +66,21 @@ def load_company() -> dict | None:
     return _read_json(COMPANY_FILE, None)
 
 
-def load_leads() -> list[dict]:
-    return _read_json(LEADS_FILE, [])
+def load_leads(mode: str) -> list[dict]:
+    return _read_json(leads_file(mode), [])
+
+
+def load_market(mode: str) -> dict | None:
+    return _read_json(market_file(mode), None)
+
+
+def find_lead(lead_id: str) -> tuple[str, dict] | tuple[None, None]:
+    """Locate a lead across both modes; returns (mode, lead_dict)."""
+    for mode in MODES:
+        for lead in load_leads(mode):
+            if lead.get("lead_id") == lead_id:
+                return mode, lead
+    return None, None
 
 
 def campaign_file(lead_id: str) -> Path:
@@ -74,28 +98,54 @@ def save_campaign(lead_id: str, data: dict) -> None:
 
 
 # --------------------------------------------------------------- background
-def run_find() -> None:
+def run_find(mode: str) -> None:
     company = Company(**load_company())
 
     async def go() -> list[dict]:
         async with httpx.AsyncClient(timeout=90) as http:
             orch = Orchestrator(http, OUT)
-            leads = await orch.find_leads(company, n=5)
+            leads = await orch.find_leads(company, mode=mode, n=5)
             return [l.model_dump() for l in leads]
 
     try:
         leads = asyncio.run(go())
-        LEADS_FILE.write_text(json.dumps(leads, indent=2, ensure_ascii=False, default=str))
+        leads_file(mode).write_text(json.dumps(leads, indent=2, ensure_ascii=False, default=str))
         with _lock:
-            _finding.update(running=False, error=None)
+            _finding[mode] = {"running": False, "error": None}
     except Exception as e:  # surface to the UI, never crash the server
         with _lock:
-            _finding.update(running=False, error=str(e))
+            _finding[mode] = {"running": False, "error": str(e)}
 
 
-def run_build(lead_id: str) -> None:
+def run_discover(mode: str, depth: str) -> None:
+    """Outbound market discovery: competitors + tagged targets (quick or deep merge)."""
     company = Company(**load_company())
-    lead_dict = next((l for l in load_leads() if l.get("lead_id") == lead_id), None)
+    existing_raw = load_market(mode)
+    existing = MarketMap(**existing_raw) if existing_raw else None
+
+    async def go() -> MarketMap:
+        async with httpx.AsyncClient(timeout=None) as http:
+            orch = Orchestrator(http, OUT)
+            return await orch.discover_market(company, depth=depth, existing=existing)
+
+    try:
+        market = asyncio.run(go())
+        dump = market.model_dump()
+        market_file(mode).write_text(json.dumps(dump, indent=2, ensure_ascii=False, default=str))
+        # targets are the mode's leads → the existing build/state flow works unchanged
+        leads_file(mode).write_text(
+            json.dumps(dump["targets"], indent=2, ensure_ascii=False, default=str)
+        )
+        with _lock:
+            _finding[mode] = {"running": False, "error": None}
+    except Exception as e:  # surface to the UI, never crash the server
+        with _lock:
+            _finding[mode] = {"running": False, "error": str(e)}
+
+
+def run_build(lead_id: str, mode: str) -> None:
+    company = Company(**load_company())
+    lead_dict = next((l for l in load_leads(mode) if l.get("lead_id") == lead_id), None)
     if not lead_dict:
         with _lock:
             _builds[lead_id] = {"running": False, "phase": None, "error": "lead not found"}
@@ -110,7 +160,7 @@ def run_build(lead_id: str) -> None:
     async def go() -> Campaign:
         async with httpx.AsyncClient(timeout=90) as http:
             orch = Orchestrator(http, OUT)
-            return await orch.build_campaign(company, lead, progress)
+            return await orch.build_campaign(company, lead, mode=mode, progress=progress)
 
     try:
         campaign = asyncio.run(go())
@@ -122,9 +172,9 @@ def run_build(lead_id: str) -> None:
             _builds[lead_id] = {"running": False, "phase": None, "error": str(e)}
 
 
-def build_state() -> dict:
+def _mode_state(mode: str) -> dict:
     leads_out = []
-    for lead in load_leads():
+    for lead in load_leads(mode):
         lid = lead.get("lead_id")
         job = _builds.get(lid, {})
         audio = f"/out/{lid}/pitch.wav" if (OUT / str(lid) / "pitch.wav").is_file() else None
@@ -138,11 +188,21 @@ def build_state() -> dict:
                 "audio": audio,
             }
         )
+    market = load_market(mode)
+    return {
+        "finding": _finding[mode]["running"],
+        "find_error": _finding[mode]["error"],
+        "leads": leads_out,
+        "market": {"summary": market.get("summary"), "competitors": market.get("competitors", [])}
+        if market
+        else None,
+    }
+
+
+def build_state() -> dict:
     return {
         "company": load_company(),
-        "finding": _finding["running"],
-        "find_error": _finding["error"],
-        "leads": leads_out,
+        "modes": {mode: _mode_state(mode) for mode in MODES},
     }
 
 
@@ -204,22 +264,46 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/find":
             if not load_company():
                 return self._json(400, {"error": "set your company first"})
+            mode = body.get("mode", "partnerships")
+            if mode not in MODES:
+                return self._json(400, {"error": f"unknown mode: {mode}"})
             with _lock:
-                if _finding["running"]:
+                if _finding[mode]["running"]:
                     return self._json(200, {"ok": True, "already": True})
-                _finding.update(running=True, error=None)
-            threading.Thread(target=run_find, daemon=True).start()
+                _finding[mode] = {"running": True, "error": None}
+            threading.Thread(target=run_find, args=(mode,), daemon=True).start()
+            return self._json(200, {"ok": True})
+
+        if path == "/api/discover":
+            if not load_company():
+                return self._json(400, {"error": "set your company first"})
+            mode = body.get("mode", "outbound")
+            depth = body.get("depth", "quick")
+            if mode not in MODES:
+                return self._json(400, {"error": f"unknown mode: {mode}"})
+            if depth not in ("quick", "deep"):
+                return self._json(400, {"error": f"unknown depth: {depth}"})
+            with _lock:
+                if _finding[mode]["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _finding[mode] = {"running": True, "error": None}
+            threading.Thread(target=run_discover, args=(mode, depth), daemon=True).start()
             return self._json(200, {"ok": True})
 
         if path == "/api/build":
             lead_id = body.get("lead_id")
             if not lead_id:
                 return self._json(400, {"error": "lead_id required"})
+            mode = body.get("mode")
+            if mode not in MODES:
+                mode, _ = find_lead(lead_id)  # fall back to locating the lead
+            if mode not in MODES:
+                return self._json(400, {"error": "lead not found"})
             with _lock:
                 if _builds.get(lead_id, {}).get("running"):
                     return self._json(200, {"ok": True, "already": True})
                 _builds[lead_id] = {"running": True, "phase": "contact", "error": None}
-            threading.Thread(target=run_build, args=(lead_id,), daemon=True).start()
+            threading.Thread(target=run_build, args=(lead_id, mode), daemon=True).start()
             return self._json(200, {"ok": True})
 
         if path == "/api/email":

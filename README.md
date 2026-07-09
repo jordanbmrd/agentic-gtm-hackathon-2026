@@ -1,6 +1,12 @@
 # GTM Agent — Agentic GTM Hackathon · Track 1 (Acquisition)
 
-Agent GTM autonome de prospection de **partenariats stratégiques**.
+Agent GTM autonome de prospection qui pilote **deux motions** depuis un seul profil d'entreprise :
+
+- **Outbound clients** — prospection commerciale directe : comptes qui pourraient *acheter* le produit. Ciblage de l'**acheteur économique / champion**, page de valeur sur-mesure, pitch = démo / discovery call.
+- **Partnerships** — partenariats stratégiques : écosystèmes, incubateurs, accélérateurs. Ciblage du **Head of Partnerships**, landing co-brandée « A × B », pitch = partnership call.
+
+Les deux sections sont séparées dans le dashboard (onglets). Le pipeline est identique ; seules la **doctrine**, le **ciblage du décideur**, la **landing page**, le **script vocal** et l'**email** changent selon le `mode`.
+
 Il transforme **un signal d'intention** en **campagne d'acquisition multimodale (Voix + Web)** :
 
 ```
@@ -74,8 +80,9 @@ pip install -r requirements.txt
 # Ajouter la clé du cerveau :
 echo 'ANTHROPIC_API_KEY=sk-ant-...' >> .env
 
-python main.py --demo      # démo Station F (sans dépendre du feed Sillage)
-python main.py             # live : lit le feed Sillage du workspace
+python main.py                      # partnerships (défaut) — lit le feed Sillage
+python main.py --mode outbound      # motion outbound sales
+python serve.py                     # dashboard web : les 2 sections en onglets
 ```
 
 Options `.env` : `GRADIUM_VOICE_ID` (forcer une voix), `BRAND_NAME` / `BRAND_PITCH`

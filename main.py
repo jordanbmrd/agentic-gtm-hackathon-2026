@@ -57,22 +57,22 @@ def _company() -> Company:
     )
 
 
-async def amain(play_audio: bool) -> None:
+async def amain(play_audio: bool, mode: str) -> None:
     company = _company()
     async with httpx.AsyncClient(timeout=90) as http:
         orchestrator = Orchestrator(http, settings.out_dir)
 
-        leads = await orchestrator.find_leads(company, n=5)
+        leads = await orchestrator.find_leads(company, mode=mode, n=5)
         if not leads:
             console.print("[red]No warm leads found.[/red]")
             return
-        console.print(f"[bold]{len(leads)} warm lead(s):[/bold]")
+        console.print(f"[bold]{len(leads)} {mode} lead(s):[/bold]")
         for i, lead in enumerate(leads):
             console.print(f"  {i}. {lead.company_name} — {lead.signal_type} (score {lead.score})")
 
         top = leads[0]
-        console.print(f"\n[bold cyan]Building campaign for {top.company_name}…[/bold cyan]")
-        campaign = await orchestrator.build_campaign(company, top)
+        console.print(f"\n[bold cyan]Building {mode} campaign for {top.company_name}…[/bold cyan]")
+        campaign = await orchestrator.build_campaign(company, top, mode=mode)
 
     console.print()
     console.print("[bold green]✔ Campaign summary[/bold green]")
@@ -92,9 +92,15 @@ async def amain(play_audio: bool) -> None:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Autonomous GTM partnership agent")
+    parser = argparse.ArgumentParser(description="Autonomous GTM acquisition agent")
     parser.add_argument("--no-audio", action="store_true", help="skip local audio playback")
+    parser.add_argument(
+        "--mode",
+        choices=["partnerships", "outbound"],
+        default="partnerships",
+        help="GTM motion to run (default: partnerships)",
+    )
     args = parser.parse_args()
 
     check_env()
-    asyncio.run(amain(play_audio=not args.no_audio))
+    asyncio.run(amain(play_audio=not args.no_audio, mode=args.mode))

@@ -22,7 +22,7 @@ import httpx
 from rich.console import Console
 
 from .brain import Brain
-from .models import Campaign, Company, ScoredSignal
+from .models import Campaign, Company, MarketMap, Mode, ScoredSignal
 from .services.fullenrich import FullEnrichClient
 from .services.gamma import GammaClient
 from .services.gradium import GradiumClient
@@ -44,13 +44,15 @@ class Orchestrator:
         self.gradium = GradiumClient(http)
 
     # ------------------------------------------------------------ find leads
-    async def find_leads(self, company: Company, n: int = 5) -> list[ScoredSignal]:
+    async def find_leads(
+        self, company: Company, mode: Mode = "partnerships", n: int = 5
+    ) -> list[ScoredSignal]:
         raw_signals = await self._fetch_signals()
         source = "Sillage feed" if raw_signals else "web research"
-        console.print(f"[dim]Sourcing {n} warm leads via {source}…[/dim]")
-        leads = await self.brain.find_leads(company, raw_signals, n=n)
+        console.print(f"[dim]Sourcing {n} {mode} leads via {source}…[/dim]")
+        leads = await self.brain.find_leads(company, mode, raw_signals, n=n)
         for lead in leads:
-            lead.lead_id = self._lead_id(lead)
+            lead.lead_id = self._lead_id(lead, mode)
         return leads
 
     async def _fetch_signals(self) -> list[dict[str, Any]]:
@@ -63,11 +65,54 @@ class Orchestrator:
             console.print(f"[yellow]Sillage unavailable ({e}) — falling back to web research.[/yellow]")
         return []
 
+    # ----------------------------------------------------- market discovery
+    async def discover_market(
+        self,
+        company: Company,
+        depth: str = "quick",
+        existing: Optional[MarketMap] = None,
+    ) -> MarketMap:
+        """Outbound layer 1: build (or deepen) the market map — competitors + targets.
+
+        On a deep pass, already-found targets are excluded from the search and the
+        result is merged into the existing map, de-duplicated by company slug.
+        """
+        prior_targets = list(existing.targets) if existing else []
+        exclude = [t.company_name for t in prior_targets]
+        console.print(f"[dim]Discovering market ({depth}) for {company.name}…[/dim]")
+        fresh = await self.brain.discover_market(company, depth=depth, exclude=exclude)
+
+        # merge targets, de-duplicating by slug (existing kept, new ones appended)
+        seen = {self._slug(t.company_name) for t in prior_targets}
+        merged_targets = list(prior_targets)
+        for t in fresh.targets:
+            slug = self._slug(t.company_name)
+            if slug in seen:
+                continue
+            seen.add(slug)
+            t.lead_id = self._lead_id(t, "outbound")
+            merged_targets.append(t)
+
+        # competitors: union by slug, preferring the freshest entry
+        comps = {self._slug(c.name): c for c in (existing.competitors if existing else [])}
+        for c in fresh.competitors:
+            comps[self._slug(c.name)] = c
+
+        return MarketMap(
+            summary=fresh.summary or (existing.summary if existing else ""),
+            competitors=list(comps.values()),
+            targets=merged_targets,
+        )
+
     # -------------------------------------------------------- build campaign
     async def build_campaign(
-        self, company: Company, lead: ScoredSignal, progress: Optional[Progress] = None
+        self,
+        company: Company,
+        lead: ScoredSignal,
+        mode: Mode = "partnerships",
+        progress: Optional[Progress] = None,
     ) -> Campaign:
-        campaign = Campaign(signal=lead, status="building")
+        campaign = Campaign(signal=lead, mode=mode, status="building")
 
         def step(phase: str) -> None:
             campaign.phase = phase
@@ -77,7 +122,7 @@ class Orchestrator:
         # ---- 2/3. FullEnrich — decision-maker & coordinates -------------
         step("contact")
         try:
-            decider = await self.brain.identify_decider(company, lead)
+            decider = await self.brain.identify_decider(company, mode, lead)
             campaign.decider = decider
             campaign.contact = await self.fullenrich.enrich_decider(
                 decider, lead.company_name, lead.company_domain
@@ -85,11 +130,13 @@ class Orchestrator:
         except Exception as e:
             console.print(f"[yellow]Enrichment degraded: {e}[/yellow]")
 
-        # ---- 4. Gamma — co-branded landing page -------------------------
+        # ---- 4. Gamma — landing page (co-branded or value page) ---------
         step("page")
         try:
-            brief = await self.brain.write_gamma_brief(company, lead, campaign.contact)
+            brief = await self.brain.write_gamma_brief(company, mode, lead, campaign.contact)
             campaign.landing_page = await self.gamma.generate_landing_page(brief)
+            if campaign.landing_page:
+                campaign.landing_page.title = brief.title
         except Exception as e:
             console.print(f"[yellow]Gamma degraded: {e}[/yellow]")
 
@@ -97,7 +144,7 @@ class Orchestrator:
         step("voice")
         page_url = campaign.landing_page.url if campaign.landing_page else None
         try:
-            script = await self.brain.write_voice_script(company, lead, campaign.contact, page_url)
+            script = await self.brain.write_voice_script(company, mode, lead, campaign.contact, page_url)
             campaign.voice_script = script
             voice_id = await self.gradium.pick_voice(script.language)
             if voice_id:
@@ -110,7 +157,7 @@ class Orchestrator:
         # ---- 6. Email draft (simulated send) ----------------------------
         step("email")
         try:
-            campaign.email = await self.brain.write_email(company, lead, campaign.contact, page_url)
+            campaign.email = await self.brain.write_email(company, mode, lead, campaign.contact, page_url)
             if campaign.contact and campaign.contact.email:
                 campaign.email.to = campaign.contact.email
         except Exception as e:
@@ -129,7 +176,16 @@ class Orchestrator:
             subprocess.run(["afplay", campaign.audio_path], check=False)
 
     @staticmethod
-    def _lead_id(lead: ScoredSignal) -> str:
-        base = re.sub(r"[^a-z0-9]+", "-", lead.company_name.lower()).strip("-") or "lead"
-        tag = hashlib.sha1(f"{lead.company_name}{lead.signal_type}{lead.summary}".encode()).hexdigest()[:6]
+    def _slug(name: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-") or "lead"
+
+    @staticmethod
+    def _lead_id(lead: ScoredSignal, mode: Mode = "partnerships") -> str:
+        base = Orchestrator._slug(lead.company_name)
+        seed = f"{lead.company_name}{lead.signal_type}{lead.summary}"
+        # Namespace outbound ids so the same account can live in both sections
+        # without colliding on disk; partnerships ids stay unchanged (demo cache).
+        if mode == "outbound":
+            base, seed = f"o-{base}", f"outbound|{seed}"
+        tag = hashlib.sha1(seed.encode()).hexdigest()[:6]
         return f"{base}-{tag}"
