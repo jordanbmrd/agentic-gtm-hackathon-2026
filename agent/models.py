@@ -97,7 +97,7 @@ class MarketMap(BaseModel):
 
 # ------------------------------------------------------------- 2. FullEnrich
 class DeciderIdentity(BaseModel):
-    """The decision-maker Claude identified via web research."""
+    """A decision-maker Claude identified via web research."""
 
     first_name: str
     last_name: str
@@ -105,6 +105,18 @@ class DeciderIdentity(BaseModel):
     linkedin_url: Optional[str] = None
     confidence: str = Field(description="'high' | 'medium' | 'low'")
     evidence: str = Field(description="Short citation of the source that names this person")
+    role_in_deal: Optional[str] = Field(
+        None, description="'economic_buyer' | 'champion' | 'influencer' — their role in the buying committee"
+    )
+
+
+class BuyingCommittee(BaseModel):
+    """The 2-3 stakeholders we engage at the account — multi-threaded outreach."""
+
+    members: List[DeciderIdentity] = Field(
+        description="2-3 stakeholders, most important first: the economic buyer, then a champion, "
+        "optionally an influencer"
+    )
 
 
 class EnrichedContact(BaseModel):
@@ -118,6 +130,7 @@ class EnrichedContact(BaseModel):
     phone: Optional[str] = None
     phone_region: Optional[str] = None
     linkedin_url: Optional[str] = None
+    role_in_deal: Optional[str] = Field(None, description="'economic_buyer' | 'champion' | 'influencer'")
 
 
 # ------------------------------------------------------------------ 3. Gamma
@@ -154,6 +167,8 @@ class EmailDraft(BaseModel):
     """The outreach email carrying the landing page — simulated send."""
 
     to: Optional[str] = None
+    to_name: Optional[str] = Field(None, description="Recipient full name (committee member)")
+    to_role: Optional[str] = Field(None, description="Recipient's role in the deal, e.g. 'economic_buyer'")
     subject: str = Field(description="Compelling subject line referencing the signal")
     body: str = Field(description="Short plain-text email body, warm and specific, links to the landing page")
     sent: bool = False
@@ -194,8 +209,11 @@ class Campaign(BaseModel):
     status: str = Field(default="scored", description="scored | building | ready | failed")
     phase: Optional[str] = Field(default=None, description="current build phase for the UI")
     decider: Optional[DeciderIdentity] = None
-    contact: Optional[EnrichedContact] = None
+    deciders: List[DeciderIdentity] = Field(default_factory=list, description="The full buying committee identified")
+    contact: Optional[EnrichedContact] = None  # primary contact (kept for back-compat)
+    committee: List[EnrichedContact] = Field(default_factory=list, description="All enriched committee members")
     landing_page: Optional[LandingPage] = None
     voice_script: Optional[VoiceScript] = None
     audio_path: Optional[str] = None
-    email: Optional[EmailDraft] = None
+    email: Optional[EmailDraft] = None  # email to the primary contact (kept for back-compat)
+    emails: List[EmailDraft] = Field(default_factory=list, description="Role-tailored email per committee member")

@@ -32,17 +32,32 @@ class FullEnrichClient:
         timeout_s: int = 180,
     ) -> EnrichedContact:
         """Enrich one decision-maker. Phone number is the top priority, then work email."""
+        return (await self.enrich_committee([decider], company_name, company_domain, timeout_s))[0]
+
+    async def enrich_committee(
+        self,
+        deciders: list[DeciderIdentity],
+        company_name: str,
+        company_domain: Optional[str],
+        timeout_s: int = 180,
+    ) -> list[EnrichedContact]:
+        """Waterfall-enrich the whole buying committee in ONE bulk call.
+
+        Rows come back in submission order; each is mapped onto its decider so the
+        committee keeps its roles (economic buyer, champion…) after enrichment.
+        """
         payload: dict[str, Any] = {
             "name": f"gtm-agent {company_name}",
             "data": [
                 {
-                    "first_name": decider.first_name,
-                    "last_name": decider.last_name,
+                    "first_name": d.first_name,
+                    "last_name": d.last_name,
                     "company_name": company_name,
                     **({"domain": company_domain} if company_domain else {}),
-                    **({"linkedin_url": decider.linkedin_url} if decider.linkedin_url else {}),
+                    **({"linkedin_url": d.linkedin_url} if d.linkedin_url else {}),
                     "enrich_fields": ["contact.phones", "contact.work_emails"],
                 }
+                for d in deciders
             ],
         }
         r = await self._http.post(f"{self._base}/contact/enrich/bulk", json=payload, headers=self._headers)
@@ -50,7 +65,11 @@ class FullEnrichClient:
         enrichment_id = r.json()["enrichment_id"]
 
         result = await self._poll(enrichment_id, timeout_s)
-        return self._to_contact(decider, result)
+        rows = result.get("data") or []
+        return [
+            self._to_contact(d, {"status": result.get("status"), "data": [rows[i]] if i < len(rows) else []})
+            for i, d in enumerate(deciders)
+        ]
 
     async def _poll(self, enrichment_id: str, timeout_s: int) -> dict[str, Any]:
         deadline = asyncio.get_event_loop().time() + timeout_s
@@ -72,6 +91,7 @@ class FullEnrichClient:
             last_name=decider.last_name,
             job_title=decider.job_title,
             linkedin_url=decider.linkedin_url,
+            role_in_deal=decider.role_in_deal,
         )
         rows = body.get("data") or []
         if not rows:

@@ -24,7 +24,18 @@ class SillageClient:
         self._base = settings.sillage_base_url
 
     async def list_signals(self, limit: int = 50, max_pages: int = 3) -> list[dict[str, Any]]:
-        """Newest-first detection feed, following the cursor a few pages."""
+        """Newest-first detection feed: v2 cursor pagination, v1 page fallback.
+
+        The v2 /workspace/signals route currently 404s on some workspaces, while
+        v1 is known-good — so any v2 failure (or empty read) falls back to v1.
+        """
+        try:
+            signals = await self._list_signals_v2(limit, max_pages)
+        except Exception:
+            signals = []
+        return signals or await self._list_signals_v1(limit)
+
+    async def _list_signals_v2(self, limit: int, max_pages: int) -> list[dict[str, Any]]:
         signals: list[dict[str, Any]] = []
         cursor: Optional[str] = None
         for _ in range(max_pages):
@@ -34,12 +45,22 @@ class SillageClient:
             r = await self._http.get(f"{self._base}/workspace/signals", params=params, headers=self._headers)
             r.raise_for_status()
             body = r.json()
-            signals.extend(body.get("data", []))
-            meta = body.get("meta", {})
+            signals.extend(body.get("data") or [])
+            meta = body.get("meta") or {}
             if not meta.get("has_more") or len(signals) >= limit:
                 break
             cursor = meta.get("next_cursor")
         return signals[:limit]
+
+    async def _list_signals_v1(self, limit: int) -> list[dict[str, Any]]:
+        host = self._base.split("/api/")[0]
+        r = await self._http.get(
+            f"{host}/api/v1/workspace/signals",
+            params={"page": 1, "page_size": min(limit, 100)},
+            headers=self._headers,
+        )
+        r.raise_for_status()
+        return (r.json().get("data") or [])[:limit]
 
     async def list_agents(self) -> list[dict[str, Any]]:
         r = await self._http.get(f"{self._base}/agents", params={"page_size": 25}, headers=self._headers)
@@ -54,7 +75,8 @@ class SillageClient:
             headers=self._headers,
         )
         r.raise_for_status()
-        data = r.json().get("data", r.json())
+        body = r.json()  # 202 returns a top-level list: [{signal_request_id, stage}]
+        data = body.get("data", body) if isinstance(body, dict) else body
         return data if isinstance(data, list) else [data]
 
     async def wait_signal_run(self, signal_request_id: str, timeout_s: int = 300) -> str:

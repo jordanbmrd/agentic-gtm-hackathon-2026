@@ -179,6 +179,7 @@
   .eyebrow{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
   .head h2{font-family:var(--disp); font-weight:600; font-size:clamp(24px,3vw,34px); line-height:1.05; margin:10px 0 0; letter-spacing:-.025em}
   .head .dom{font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:8px}
+  .head-imgs{margin-bottom:24px}
   .urgency{display:inline-flex; align-items:center; font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; text-transform:capitalize; padding:6px 11px; border:1px solid var(--line); border-radius:999px; color:var(--muted); background:var(--panel-2); white-space:nowrap}
   .urgency.now{color:var(--danger); border-color:color-mix(in srgb,var(--danger) 35%,transparent); background:color-mix(in srgb,var(--danger) 10%,transparent)}
 
@@ -234,6 +235,16 @@
   .lp-frame .t{font-family:var(--disp); font-weight:600; font-size:18px; z-index:1; padding:0 20px; letter-spacing:-.015em}
   .row{display:flex; gap:10px; margin-top:2px}
 
+  .lp-embed{border:1px solid var(--line); border-radius:10px; height:340px; margin-bottom:14px; background:var(--panel-2); overflow:hidden; position:relative}
+  .lp-embed iframe{width:100%; height:100%; border:0; display:block; position:relative; z-index:1}
+  .lp-embed .loading{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim)}
+
+  .img-strip{display:flex; gap:8px; margin-top:12px}
+  .img-strip a{flex:1; min-width:0; display:block}
+  .img-strip img{width:100%; height:140px; object-fit:cover; border-radius:8px; border:1px solid var(--line); display:block}
+  .img-strip .skel{flex:1; height:140px; border-radius:8px; background:linear-gradient(90deg,var(--panel-2) 25%,color-mix(in srgb,var(--line) 55%,transparent) 50%,var(--panel-2) 75%); background-size:200% 100%; animation:shimmer 1.4s linear infinite}
+  @keyframes shimmer{to{background-position:-200% 0}}
+
   .player{display:flex; align-items:center; gap:16px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:13px 15px}
   .play{width:44px; height:44px; border-radius:50%; border:1px solid var(--clay); background:var(--clay); color:var(--primary-fg); display:flex; align-items:center; justify-content:center; cursor:pointer; flex:none; transition:opacity .15s}
   .play:hover{opacity:.9} .play svg{width:17px; height:17px}
@@ -250,6 +261,27 @@
   details.vm summary::before{content:'+ '; color:var(--text)}
   details.vm[open] summary::before{content:'– '}
   details.vm p{color:var(--muted); font-size:12.5px; line-height:1.6; margin-top:10px; padding-left:12px; border-left:2px solid var(--line)}
+
+  /* live agent-reasoning feed */
+  .feed{width:min(680px,92%); max-height:250px; overflow-y:auto; text-align:left; border:1px solid var(--line); border-radius:10px; background:var(--panel); padding:10px 14px; font-family:var(--mono); font-size:11px; line-height:1.6}
+  .feed .fl{display:flex; gap:10px; padding:4px 0; color:var(--muted); border-bottom:1px dashed color-mix(in srgb,var(--line) 60%,transparent)}
+  .feed .fl:last-child{border-bottom:0}
+  .feed .fk{flex:none; width:62px; text-transform:uppercase; font-size:8.5px; letter-spacing:.08em; padding-top:2px; color:var(--dim)}
+  .feed .fl.search .fk{color:var(--sky)} .feed .fl.thinking .fk{color:var(--amber)} .feed .fl.result .fk{color:var(--ok)} .feed .fl.step .fk{color:var(--text)}
+  .feed-sm{width:auto; max-height:180px; margin-top:14px}
+
+  /* buying committee */
+  .member{padding:13px 0; border-bottom:1px solid var(--line)}
+  .member:first-child{padding-top:0} .member:last-child{border-bottom:0; padding-bottom:0}
+  .mrowc{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px; padding-left:60px}
+  .cchip{display:inline-flex; align-items:center; gap:5px; font-family:var(--mono); font-size:10.5px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; background:var(--panel-2); color:var(--muted)}
+  a.cchip{color:var(--sky)}
+  .cchip.dim{color:var(--dim)}
+
+  /* email modal — recipient tabs */
+  .mtabs{display:flex; gap:6px; padding:12px 20px 0; flex-wrap:wrap}
+  .mtab{font-family:var(--mono); font-size:10.5px; border:1px solid var(--line); border-radius:999px; padding:4px 11px; background:transparent; color:var(--muted); cursor:pointer; transition:background .12s,color .12s}
+  .mtab.active{background:var(--clay); color:var(--primary-fg); border-color:var(--clay)}
 
   .build-cta{border:1px dashed var(--line); border-radius:var(--radius); padding:30px; text-align:center; background:var(--panel)}
   .build-cta p{color:var(--muted); margin:0 0 18px; line-height:1.6}
@@ -353,7 +385,7 @@ const MODE_META = {
 };
 const emptyMode = ()=>({finding:false, find_error:null, leads:[]});
 
-let STATE = {company:null, modes:{outbound:emptyMode(), partnerships:emptyMode()}};
+let STATE = {company:null, modes:{outbound:emptyMode(), partnerships:emptyMode()}, scan:{running:false}};
 let activeMode = 'outbound';
 let selected = {outbound:null, partnerships:null};  // lead_id per mode
 let compFilter = null;   // outbound: filter targets to one competitor's clients
@@ -378,7 +410,8 @@ async function refresh(){
     if(withLeads) activeMode = withLeads;
   }
   render();
-  const busy = MODES.some(m=>STATE.modes[m] && (STATE.modes[m].finding || STATE.modes[m].leads.some(l=>l.building)));
+  const busy = (STATE.scan && STATE.scan.running)
+    || MODES.some(m=>STATE.modes[m] && (STATE.modes[m].finding || STATE.modes[m].leads.some(l=>l.building)));
   if(busy && !poll){ poll = setInterval(refresh, 2500); }
   if(!busy && poll){ clearInterval(poll); poll = null; }
 }
@@ -412,6 +445,12 @@ async function discover(depth){
   STATE.modes[m].finding = true; if(depth!=='deep') selected[m] = null; render();
   if(!poll) poll = setInterval(refresh, 2500);
 }
+async function liveScan(){
+  await fetch('/api/scan',{method:'POST'});
+  STATE.scan = {running:true, activity:[]};
+  render();
+  if(!poll) poll = setInterval(refresh, 2500);
+}
 function filterComp(name){ compFilter = (compFilter===name)?null:name; render(); }
 function toggleMarket(ev){ ev.stopPropagation(); marketOpen = !marketOpen; renderRail(); }
 async function buildLead(id){
@@ -423,7 +462,14 @@ async function buildLead(id){
 }
 async function sendEmail(id){
   const res = await fetch('/api/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lead_id:id})});
-  if(res.ok){ const l = curLeads().find(x=>x.lead_id===id); if(l&&l.campaign&&l.campaign.email) l.campaign.email.sent=true; openEmail(id); }
+  if(res.ok){
+    const l = curLeads().find(x=>x.lead_id===id);
+    if(l&&l.campaign){
+      if(l.campaign.email) l.campaign.email.sent=true;
+      (l.campaign.emails||[]).forEach(e=>e.sent=true);
+    }
+    openEmail(id);
+  }
 }
 function selectLead(id){ selected[activeMode]=id; audioEl.pause(); render(); }
 
@@ -479,15 +525,21 @@ function renderRail(){
     </button>`;
   }).join('');
 
-  // action buttons — discover (outbound) vs find (partnerships)
+  // action buttons — discover (outbound) vs find + live Sillage scan (partnerships)
+  const scanning = STATE.scan && STATE.scan.running;
   const actions = outbound
     ? `<button class="btn" onclick="discover('quick')" ${m.finding?'disabled':''}>
          ${m.finding?'<span class="spin"></span> Scanning…':'🔍 Discover my market'}
        </button>
        ${m.leads.length?`<button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="discover('deep')" ${m.finding?'disabled':''}>＋ Go deeper (more targets)</button>`:''}`
-    : `<button class="btn" onclick="findLeads()" ${m.finding?'disabled':''}>
+    : `<button class="btn" onclick="findLeads()" ${m.finding||scanning?'disabled':''}>
          ${m.finding?'<span class="spin"></span> Scanning…':'⟳ '+md.find}
-       </button>`;
+       </button>
+       <button class="btn ghost sm" style="width:100%;margin-top:8px" onclick="liveScan()" ${scanning||m.finding?'disabled':''} title="Trigger a fresh Sillage signal run, then re-score the feed">
+         ${scanning?'<span class="spin"></span> Sillage scanning live…':'⚡ Live Sillage scan'}
+       </button>
+       ${scanning?feedHtml(STATE.scan.activity,'feed-sm'):''}
+       ${STATE.scan&&STATE.scan.error?`<div class="errbox" style="margin-top:8px">${esc(STATE.scan.error)}</div>`:''}`;
 
   // outbound: competitor pills; the market summary lives in an on-demand popover
   const market = outbound ? m.market : null;
@@ -554,6 +606,14 @@ function companyForm(){
 function wireForm(){ const f=document.getElementById('cform'); if(f) f.addEventListener('submit',saveCompany); }
 function fillExample(){ const f=document.getElementById('cform'); for(const k in EXAMPLE) if(f[k]) f[k].value=EXAMPLE[k]; }
 
+/* live agent-reasoning feed — Claude's thinking, web searches & pipeline steps */
+function feedHtml(acts, cls){
+  if(!acts || !acts.length) return '';
+  const KIND = {step:'agent', thinking:'thinking', search:'search', result:'found'};
+  return `<div class="feed ${cls||''}">${acts.slice(-14).map(a=>
+    `<div class="fl ${esc(a.kind)}"><span class="fk">${esc(KIND[a.kind]||a.kind)}</span><span>${esc(a.text)}</span></div>`).join('')}</div>`;
+}
+
 function findingView(){
   const md = meta(), m = cur(), ob = activeMode==='outbound';
   const deep = ob && m.leads.length;
@@ -563,6 +623,7 @@ function findingView(){
     <div>${ob
       ? `Claude is researching competitors and target accounts for ${esc(STATE.company.name)} on the web. ${deep?'Deep pass — this takes ~4–6 minutes.':'This takes ~1–2 minutes.'}`
       : `Claude is scoring intent signals for ${esc(STATE.company.name)}. This takes ~30–60 seconds.`}</div>
+    ${feedHtml(m.activity)}
     ${m.find_error?`<div class="errbox">${esc(m.find_error)}</div>`:''}
   </div>`;
 }
@@ -595,7 +656,8 @@ function renderLead(stage, l){
   const order = ['signal','contact','page','voice','email'];
   const stations = STATIONS.map((st,i)=>{
     const on = done[st.key];
-    const active = l.building && phase===st.key;
+    // 'assets' = Gamma page + Gradium voice building concurrently
+    const active = l.building && (phase===st.key || (phase==='assets' && (st.key==='page'||st.key==='voice')));
     return `<div class="stn ${on?'on':(active?'active':'off')}">
       <div class="idx">0${i+1}</div>
       <div class="node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${st.icon}</svg></div>
@@ -615,7 +677,10 @@ function renderLead(stage, l){
         <h2>${esc(s.company_name)}</h2>
         <div class="dom">${esc(s.company_domain||'')}</div>
       </div>
-      <div class="urgency ${now?'now':''}">${now?'▲ ':''}${esc((s.urgency||'monitor').replace('_',' '))}</div>
+        <div class="urgency ${now?'now':''}">${now?'▲ ':''}${esc((s.urgency||'monitor').replace('_',' '))}</div>
+    </div>
+    <div id="imgwrap-${l.lead_id}" class="head-imgs">
+      <div class="img-strip" id="imgs-${l.lead_id}"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
     </div>
     <div class="trace"><div class="rail-line">${l.building?'<div class="beam"></div>':''}</div><div class="stations">${stations}</div></div>
     <div class="grid">
@@ -636,7 +701,38 @@ function renderLead(stage, l){
     </div>`;
 
   requestAnimationFrame(()=>{const a=document.getElementById('gaugeArc'); if(a){a.style.transition='stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)'; a.style.strokeDashoffset=off;}});
+  loadImages(l);
   if(built) wireAudio(l);
+}
+
+/* company photos — SerpAPI Google Images, proxied by the server (key stays server-side) */
+const IMG_CACHE = {};
+async function loadImages(l){
+  const q = l.company_name;
+  if(!q || !document.getElementById('imgs-'+l.lead_id)) return;
+  if(IMG_CACHE[q]===undefined){
+    IMG_CACHE[q] = null; // in flight
+    try{ IMG_CACHE[q] = (await (await fetch('/api/images?q='+encodeURIComponent(q+' company'))).json()).images || []; }
+    catch(e){ IMG_CACHE[q] = []; }
+  }
+  if(IMG_CACHE[q]===null) return; // another call is fetching; it will fill in
+  const strip = document.getElementById('imgs-'+l.lead_id), wrap = document.getElementById('imgwrap-'+l.lead_id);
+  if(!strip) return;
+  const imgs = IMG_CACHE[q];
+  if(!imgs.length){ if(wrap) wrap.remove(); return; }
+  strip.innerHTML = imgs.slice(0,4).map(i=>
+    `<a href="${esc(i.original||i.thumbnail)}" target="_blank" rel="noopener" title="${esc(i.title||q)}"><img src="${esc(i.thumbnail)}" alt="${esc(i.title||q)}" loading="lazy" onerror="this.parentElement.remove()"></a>`).join('');
+}
+
+/* gamma.app/docs/<slug-id> → gamma.app/embed/<id> — the /embed/ route sends no X-Frame-Options.
+   Requires the doc to be shared with externalAccess:"view" (set at generation time); older
+   private docs render Gamma's signin inside the frame instead. */
+function gammaEmbed(url){
+  try{
+    const seg = new URL(url).pathname.split('/').filter(Boolean).pop() || '';
+    const id = seg.split('-').pop();
+    return id ? 'https://gamma.app/embed/'+id : null;
+  }catch(e){ return null; }
 }
 
 function buildCta(l){
@@ -648,9 +744,15 @@ function buildCta(l){
 }
 function buildingPanels(l){
   const md = meta();
-  const labels={contact:`Finding the ${md.decider} & verified contact…`,page:`Generating ${md.ctaPage}…`,voice:'Writing & synthesizing the voice pitch…',email:'Drafting the outreach email…'};
+  const labels={
+    contact:'Mapping the buying committee & enriching contacts (FullEnrich bulk)…',
+    assets:`Generating ${md.ctaPage} + the voice pitch — in parallel…`,
+    page:`Generating ${md.ctaPage}…`,
+    voice:'Writing & synthesizing the voice pitch…',
+    email:'Drafting a role-tailored email for each committee member…'};
   return `<div class="panel"><h3><span class="n">▶</span> Building campaign</h3>
     <div style="display:flex;align-items:center;gap:12px;color:var(--muted)"><span class="spin" style="color:var(--amber)"></span>${esc(labels[l.phase]||'Working…')}</div>
+    ${feedHtml(l.activity,'feed-sm')}
     <p class="prose" style="font-size:12.5px">This runs live through FullEnrich, Gamma and Gradium — up to a couple of minutes.</p></div>`;
 }
 
@@ -659,21 +761,31 @@ function builtPanels(l){
   const md = meta(c.mode);
   const pageTitle = (lp&&lp.title) ? lp.title
     : (c.mode==='outbound' ? `${STATE.company.name} for ${c.signal.company_name}` : `${STATE.company.name} × ${c.signal.company_name}`);
-  const contact = `<section class="panel"><h3><span class="n">02</span> ${c.mode==='outbound'?'Economic buyer':'Decision-maker'} &amp; contact</h3>
-    ${ct||d?`
-      <div class="person"><div class="avatar">${initials(ct||d)}</div>
-        <div><div class="nm">${esc((ct||d).first_name)} ${esc((ct||d).last_name)}</div><div class="tt">${esc((ct||d).job_title||'')}</div></div></div>
-      <div class="fields">
-        ${field('Phone', ct&&ct.phone?`${esc(ct.phone)}${ct.phone_region?`<span class="pill hi">${esc(ct.phone_region)}</span>`:''}`:'—')}
-        ${field('Email', ct&&ct.email?`${esc(ct.email)}${ct.email_status?`<span class="pill ok">${esc(ct.email_status)}</span>`:''}`:'—')}
-        ${field('LinkedIn',(ct&&ct.linkedin_url)||(d&&d.linkedin_url)?`<a href="${esc((ct&&ct.linkedin_url)||d.linkedin_url)}" target="_blank">profile ↗</a>`:'—')}
-        ${d&&d.confidence?field('Confidence',`<span class="pill hi">${esc(d.confidence)}</span>`):''}
-      </div>
+  const members = (c.committee&&c.committee.length) ? c.committee : (ct?[ct]:[]);
+  const roleLbl = r => r==='economic_buyer'?'economic buyer':r==='champion'?'champion':r==='influencer'?'influencer':'';
+  const isPrimary = mb => ct && mb.first_name===ct.first_name && mb.last_name===ct.last_name;
+  const contact = `<section class="panel"><h3><span class="n">02</span> Buying committee — Claude + FullEnrich${members.length>1?` <span class="lang-badge">${members.length} threads</span>`:''}</h3>
+    ${members.length?`
+      ${members.map(mb=>`
+      <div class="member">
+        <div class="person"><div class="avatar">${initials(mb)}</div>
+          <div><div class="nm">${esc(mb.first_name)} ${esc(mb.last_name)}${isPrimary(mb)&&members.length>1?'<span class="pill ok">primary</span>':''}${mb.role_in_deal?`<span class="pill hi">${esc(roleLbl(mb.role_in_deal))}</span>`:''}</div>
+          <div class="tt">${esc(mb.job_title||'')}</div></div></div>
+        <div class="mrowc">
+          ${mb.phone?`<span class="cchip">✆ ${esc(mb.phone)}${mb.phone_region?` · ${esc(mb.phone_region)}`:''}</span>`:''}
+          ${mb.email?`<span class="cchip">✉ ${esc(mb.email)}${mb.email_status?`<span class="pill ok">${esc(mb.email_status)}</span>`:''}</span>`:''}
+          ${mb.linkedin_url?`<a class="cchip" href="${esc(mb.linkedin_url)}" target="_blank">LinkedIn ↗</a>`:''}
+          ${!mb.phone&&!mb.email&&!mb.linkedin_url?'<span class="cchip dim">no verified coordinates</span>':''}
+        </div>
+      </div>`).join('')}
       ${d&&d.evidence?`<div class="divide"></div><div class="kicker">Evidence (web search)</div><p class="prose" style="margin-top:0;font-size:12.5px">${esc(d.evidence)}</p>`:''}
     `:`<p class="prose">No decision-maker identified.</p>`}</section>`;
 
+  const embedUrl = lp&&lp.url ? gammaEmbed(lp.url) : null;
   const landing = `<section class="panel"><h3><span class="n">03</span> ${md.page} — Gamma</h3>
-    <div class="lp-frame"><div class="glow"></div><div class="t">${esc(pageTitle)}</div></div>
+    ${embedUrl
+      ? `<div class="lp-embed"><div class="loading">Loading preview…</div><iframe src="${esc(embedUrl)}" loading="lazy" allow="fullscreen" title="${esc(pageTitle)}"></iframe></div>`
+      : `<div class="lp-frame"><div class="glow"></div><div class="t">${esc(pageTitle)}</div></div>`}
     <div class="row">
       ${lp&&lp.url?`<a class="btn sm" style="flex:1" href="${esc(lp.url)}" target="_blank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg> Open page</a>`:`<span class="urgency" style="flex:1;text-align:center;justify-content:center">status: ${esc(lp?lp.status:'not generated')}</span>`}
       <button class="btn sm ${em&&em.sent?'ghost':''}" style="flex:1" ${em?'':'disabled'} onclick="openEmail('${l.lead_id}')">
@@ -697,23 +809,33 @@ function builtPanels(l){
   return contact + landing + voice;
 }
 
-/* email modal */
-function openEmail(id){
-  const l = curLeads().find(x=>x.lead_id===id); if(!l||!l.campaign||!l.campaign.email) return;
-  const em = l.campaign.email, ct=l.campaign.contact;
-  const to = em.to || (ct&&ct.email) || '—';
+/* email modal — one role-tailored draft per committee member */
+function openEmail(id, idx){
+  const l = curLeads().find(x=>x.lead_id===id); if(!l||!l.campaign) return;
+  const c = l.campaign;
+  const list = (c.emails&&c.emails.length) ? c.emails : (c.email?[c.email]:[]);
+  if(!list.length) return;
+  if(idx==null){
+    idx = c.email ? Math.max(0, list.findIndex(e=>e.subject===c.email.subject && e.to_name===c.email.to_name)) : 0;
+  }
+  const em = list[idx], ct=c.contact;
+  const to = em.to || (em.to_name?em.to_name+' (no verified email)':null) || (ct&&ct.email) || '—';
+  const role = em.to_role ? ` · ${esc(em.to_role.replace('_',' '))}` : '';
+  const tabs = list.length>1 ? `<div class="mtabs">${list.map((e,i)=>
+    `<button class="mtab ${i===idx?'active':''}" onclick="openEmail('${id}',${i})">${esc(e.to_name||e.to||('Draft '+(i+1)))}</button>`).join('')}</div>` : '';
   document.getElementById('modal-root').innerHTML = `
     <div class="overlay" onclick="if(event.target===this)closeModal()">
       <div class="modal">
-        <div class="modal-head"><div class="t">Outreach email · preview</div><button class="x" onclick="closeModal()">×</button></div>
+        <div class="modal-head"><div class="t">Outreach email${list.length>1?`s · ${list.length} committee threads`:' · preview'}</div><button class="x" onclick="closeModal()">×</button></div>
+        ${tabs}
         <div class="mail">
-          <div class="mrow"><span class="mk">To</span><span>${esc(to)}</span></div>
+          <div class="mrow"><span class="mk">To</span><span>${esc(to)}${role}</span></div>
           <div class="mrow"><span class="mk">Subject</span><span style="color:var(--text)">${esc(em.subject||'')}</span></div>
           <div class="mbody">${esc(em.body||'')}</div>
         </div>
         <div class="modal-foot">
           ${em.sent?`<span class="sent-note">✓ Sent (simulated)</span><button class="btn sm ghost" onclick="closeModal()">Close</button>`
-                   :`<button class="btn sm ghost" onclick="closeModal()">Cancel</button><button class="btn sm" onclick="sendEmail('${id}')">Send email</button>`}
+                   :`<button class="btn sm ghost" onclick="closeModal()">Cancel</button><button class="btn sm" onclick="sendEmail('${id}')">${list.length>1?'Send all '+list.length:'Send email'}</button>`}
         </div>
       </div>
     </div>`;

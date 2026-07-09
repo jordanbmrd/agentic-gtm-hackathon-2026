@@ -19,6 +19,7 @@ class Settings:
     fullenrich_api_key: str = field(default_factory=lambda: os.environ.get("FULLENRICH_API_KEY", ""))
     gamma_api_key: str = field(default_factory=lambda: os.environ.get("GAMMA_API_KEY", ""))
     gradium_api_key: str = field(default_factory=lambda: os.environ.get("GRADIUM_API_KEY", ""))
+    serpapi_api_key: str = field(default_factory=lambda: os.environ.get("SERPAPI_API_KEY", ""))
     # anthropic SDK resolves ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN itself
 
     # --- API endpoints ---

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTM Console — Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0a09; --panel:#16130f; --panel2:#1d1915; --line:#2c2721;
+    --text:#faf7f4; --muted:#a89f97; --dim:#6e675f;
+    --clay:#d97757; --clay-soft:rgba(217,119,87,.15);
+    --ok:#4ade80; --sky:#7db8f7; --danger:#f87171;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+    --body:'Inter',system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{background:#000;color:var(--text);font-family:var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+
+  /* 16:9 letterboxed deck — container units make everything scale with it */
+  .deck{position:absolute;inset:0;margin:auto;width:100vw;height:100vh;
+    max-width:calc(100vh*16/9);max-height:calc(100vw*9/16);
+    background:var(--bg);overflow:hidden;container-type:size}
+  .slide{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .35s ease}
+  .slide.active{opacity:1;visibility:visible}
+  .slide::before{content:'';position:absolute;top:-24%;right:-10%;width:52%;aspect-ratio:1;border-radius:50%;
+    background:radial-gradient(circle,var(--clay-soft),transparent 65%);pointer-events:none}
+
+  /* absolute positioning on a 1600×900 grid: --x/--y = center, --w = width */
+  .abs{position:absolute;left:calc(var(--x)/16*1%);top:calc(var(--y)/9*1%);
+    width:calc(var(--w)/16*1%);transform:translate(-50%,-50%)}
+
+  svg.wires{position:absolute;inset:0;width:100%;height:100%}
+  .wire{fill:none;stroke:var(--line);stroke-width:1.6}
+  .wire.flow{stroke:color-mix(in srgb,var(--clay) 60%,var(--line));stroke-dasharray:5 9;animation:dash 1.1s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-14}}
+  .spark{fill:var(--clay)}
+
+  /* chrome */
+  .top{position:absolute;left:4.5%;right:4.5%;top:5.2%;display:flex;justify-content:space-between;align-items:center;
+    font-family:var(--mono);font-size:.72cqw;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+  .top .brand{display:flex;align-items:center;gap:.55cqw;color:var(--muted)}
+  .dot{width:.45cqw;height:.45cqw;border-radius:50%;background:var(--clay);box-shadow:0 0 .8cqw var(--clay)}
+  .kicker{font-family:var(--mono);font-size:.72cqw;letter-spacing:.2em;text-transform:uppercase;color:var(--clay)}
+  h1{font-weight:800;letter-spacing:-.035em;line-height:1;font-size:3.1cqw;margin-top:.7cqw}
+  h1 .ghost{color:var(--dim)}
+  .headline{position:absolute;left:4.5%;top:12.5%}
+  .collab{position:absolute;right:4.5%;bottom:5%;display:flex;gap:.5cqw;font-family:var(--mono);font-size:.62cqw;letter-spacing:.1em;text-transform:uppercase}
+  .collab span{border:1px solid var(--line);border-radius:999px;padding:.22cqw .8cqw;color:var(--muted)}
+  .collab span.hot{color:var(--clay);border-color:color-mix(in srgb,var(--clay) 45%,transparent)}
+
+  /* generic node card */
+  .node{border:1px solid var(--line);border-radius:.9cqw;background:var(--panel);padding:.8cqw 1cqw;
+    box-shadow:0 .6cqw 1.8cqw -1cqw rgba(0,0,0,.8)}
+  .node .nm{font-weight:700;font-size:1.05cqw;letter-spacing:-.015em}
+  .node .cap{font-family:var(--mono);font-size:.62cqw;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-top:.3cqw}
+  .col-label{font-family:var(--mono);font-size:.66cqw;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);text-align:center;white-space:nowrap}
+  .col-label b{color:var(--muted);font-weight:600}
+
+  /* signal chips (slide 1) */
+  .sig{display:flex;align-items:center;gap:.7cqw;border:1px solid var(--line);border-radius:999px;background:var(--panel);padding:.55cqw 1cqw}
+  .sig i{font-style:normal;color:var(--clay);font-size:.9cqw;line-height:1}
+  .sig b{font-weight:600;font-size:.85cqw;letter-spacing:-.01em;white-space:nowrap}
+  .sig .blink{margin-left:auto;width:.4cqw;height:.4cqw;border-radius:50%;background:var(--ok);animation:blip 1.6s infinite}
+  @keyframes blip{0%,100%{opacity:1}50%{opacity:.15}}
+
+  /* claude core */
+  .core{aspect-ratio:1;border-radius:50%;border:1px solid color-mix(in srgb,var(--clay) 60%,var(--line));
+    background:radial-gradient(circle at 38% 32%,var(--clay-soft),var(--panel) 72%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3cqw;position:relative}
+  .core .nm{font-weight:800;font-size:1.5cqw;letter-spacing:-.02em}
+  .core .cap{font-family:var(--mono);font-size:.58cqw;letter-spacing:.14em;color:var(--clay);text-transform:uppercase}
+  .core::before,.core::after{content:'';position:absolute;inset:-12%;border-radius:50%;border:1px solid color-mix(in srgb,var(--clay) 40%,transparent);animation:ring 2.8s ease-out infinite}
+  .core::after{animation-delay:1.4s}
+  @keyframes ring{0%{transform:scale(.86);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+
+  /* reasoning terminal — the agent's live feed */
+  .term{border:1px solid color-mix(in srgb,var(--clay) 22%,var(--line));border-radius:.8cqw;background:var(--panel2);overflow:hidden;
+    box-shadow:0 .8cqw 2cqw -1cqw rgba(0,0,0,.85)}
+  .term .bar{display:flex;align-items:center;gap:.4cqw;background:var(--panel);border-bottom:1px solid var(--line);padding:.42cqw .8cqw}
+  .term .bar i{width:.45cqw;height:.45cqw;border-radius:50%;background:var(--line)}
+  .term .bar .ttl{margin-left:.4cqw;font-family:var(--mono);font-size:.56cqw;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+  .term .body{position:relative;height:3.9cqw;padding:.55cqw .9cqw}
+  .term .tl{position:absolute;left:.9cqw;right:.9cqw;display:flex;gap:.6cqw;font-family:var(--mono);font-size:.66cqw;color:var(--muted);opacity:0;animation:tick 7.5s infinite;white-space:nowrap}
+  .term .tl .tk{width:4.4cqw;flex:none;text-transform:uppercase;font-size:.56cqw;letter-spacing:.08em;padding-top:.08cqw}
+  .term .tl:nth-child(1){top:.55cqw;animation-delay:0s}
+  .term .tl:nth-child(2){top:1.75cqw;animation-delay:2.5s}
+  .term .tl:nth-child(3){top:2.95cqw;animation-delay:5s}
+  .tk.s{color:var(--sky)} .tk.t{color:#f59e0b} .tk.r{color:var(--ok)}
+  @keyframes tick{0%{opacity:0;transform:translateY(.4cqw)}8%,60%{opacity:1;transform:none}70%,100%{opacity:.25}}
+
+  .parallel{font-family:var(--mono);font-size:.6cqw;letter-spacing:.1em;text-transform:uppercase;color:var(--sky);
+    border:1px solid color-mix(in srgb,var(--sky) 35%,transparent);border-radius:999px;padding:.25cqw .8cqw;background:var(--bg);text-align:center;white-space:nowrap}
+
+  /* ---------- slide 2 pieces ---------- */
+  .sigcard{border:1px solid var(--line);border-radius:1cqw;background:var(--panel);padding:1cqw 1.2cqw}
+  .sigcard .tag{font-family:var(--mono);font-size:.58cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--clay)}
+  .sigcard .co{font-weight:800;font-size:1.6cqw;letter-spacing:-.02em;margin-top:.4cqw}
+  .sigcard .row{display:flex;align-items:center;gap:1cqw;margin-top:.5cqw}
+  .sigcard .why{color:var(--muted);font-size:.78cqw;line-height:1.45}
+  .gauge{position:relative;flex:none;width:4.4cqw;height:4.4cqw}
+  .gauge svg{transform:rotate(-90deg);width:100%;height:100%}
+  .gauge .v{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:1.15cqw}
+  .gauge .v s{text-decoration:none;font-family:var(--mono);font-size:.45cqw;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+  .urg{display:inline-block;font-family:var(--mono);font-size:.56cqw;letter-spacing:.1em;text-transform:uppercase;color:var(--danger);
+    border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:999px;padding:.18cqw .7cqw;margin-top:.55cqw}
+
+  .member{display:flex;align-items:center;gap:.8cqw;border:1px solid var(--line);border-radius:.9cqw;background:var(--panel);padding:.65cqw .9cqw}
+  .member .av{flex:none;width:2.5cqw;height:2.5cqw;border-radius:.65cqw;background:var(--clay);color:#160f0c;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.95cqw}
+  .member.m2 .av{background:#b8977a} .member.m3 .av{background:#8a7a6d}
+  .member .nm{font-weight:700;font-size:.92cqw;letter-spacing:-.01em;white-space:nowrap}
+  .member .role{font-family:var(--mono);font-size:.52cqw;letter-spacing:.1em;text-transform:uppercase;color:var(--clay);margin-top:.15cqw}
+  .member .got{margin-left:auto;display:flex;gap:.35cqw}
+  .vchip{font-family:var(--mono);font-size:.62cqw;border:1px solid color-mix(in srgb,var(--ok) 40%,transparent);color:var(--ok);border-radius:999px;padding:.2cqw .55cqw;white-space:nowrap}
+  .vchip.off{border-color:var(--line);color:var(--dim)}
+
+  /* browser mock (gamma page) */
+  .browser{border:1px solid var(--line);border-radius:.9cqw;background:var(--panel2);overflow:hidden}
+  .browser .bar{display:flex;align-items:center;gap:.4cqw;background:var(--panel);border-bottom:1px solid var(--line);padding:.5cqw .8cqw}
+  .browser .bar i{width:.5cqw;height:.5cqw;border-radius:50%;background:var(--line)}
+  .browser .bar .url{margin-left:.5cqw;font-family:var(--mono);font-size:.58cqw;color:var(--dim)}
+  .browser .page{padding:1cqw 1.1cqw 1.2cqw}
+  .browser .hero{font-weight:800;font-size:1.15cqw;letter-spacing:-.02em}
+  .browser .hero em{font-style:normal;color:var(--clay)}
+  .sk{height:.5cqw;border-radius:999px;background:var(--line);margin-top:.55cqw;opacity:.7}
+  .sk.w60{width:60%} .sk.w85{width:85%} .sk.w40{width:40%}
+  .skbtn{display:inline-block;margin-top:.8cqw;height:1.15cqw;width:34%;border-radius:.4cqw;background:var(--clay);opacity:.9}
+
+  /* voice player */
+  .player{display:flex;align-items:center;gap:.9cqw;border:1px solid var(--line);border-radius:.9cqw;background:var(--panel);padding:.7cqw 1cqw}
+  .player .pl{flex:none;width:2.2cqw;height:2.2cqw;border-radius:50%;background:var(--clay);display:flex;align-items:center;justify-content:center;color:#160f0c;font-size:.85cqw}
+  .wave{flex:1;display:flex;align-items:center;gap:.16cqw;height:2cqw}
+  .wave i{flex:1;background:var(--clay);border-radius:999px;min-height:12%;opacity:.85;animation:wv 1s ease-in-out infinite alternate}
+  @keyframes wv{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+  .player .tm{font-family:var(--mono);font-size:.62cqw;color:var(--dim);white-space:nowrap}
+
+  /* email threads */
+  .mails{border:1px solid var(--line);border-radius:.9cqw;background:var(--panel);padding:.55cqw .9cqw}
+  .mails .mr{display:flex;align-items:center;gap:.6cqw;padding:.42cqw 0;border-bottom:1px dashed var(--line);font-size:.74cqw}
+  .mails .mr:last-child{border-bottom:0}
+  .mails .mr .ic{color:var(--clay);font-size:.75cqw}
+  .mails .mr b{font-weight:600}
+  .mails .mr .rl{font-family:var(--mono);font-size:.5cqw;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-left:auto;white-space:nowrap}
+  .mails .mr .ok{color:var(--ok);font-family:var(--mono);font-size:.62cqw}
+
+  /* stat strip */
+  .statline{display:flex;justify-content:center;gap:4.5cqw;text-align:center}
+  .st b{font-weight:800;font-size:2.1cqw;letter-spacing:-.03em}
+  .st b em{font-style:normal;color:var(--clay)}
+  .st span{display:block;font-family:var(--mono);font-size:.56cqw;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-top:.3cqw}
+
+  /* entrance animation */
+  .slide .rise{opacity:0}
+  .slide.active .rise{animation:rise .55s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:var(--d,0s)}
+  @keyframes rise{from{opacity:0;transform:translate(-50%,-44%)}to{opacity:1;transform:translate(-50%,-50%)}}
+
+  .hint{position:fixed;bottom:1.2vh;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:10px;
+    letter-spacing:.14em;text-transform:uppercase;color:var(--dim);z-index:10;opacity:.6}
+</style>
+</head>
+<body>
+<div class="deck">
+
+  <!-- ════════ SLIDE 1 — the agent: signal in → campaign out ════════ -->
+  <section class="slide active">
+    <svg class="wires" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <!-- signals → claude -->
+      <path class="wire flow" d="M330 415 C 440 415, 470 470, 548 482"/>
+      <path class="wire flow" d="M330 520 C 430 520, 460 512, 545 510"/>
+      <path class="wire flow" d="M330 625 C 440 625, 470 550, 548 535"/>
+      <!-- claude → fullenrich -->
+      <path class="wire flow" d="M735 510 C 800 510, 810 510, 868 510"/>
+      <!-- fullenrich → gamma / gradium (parallel) -->
+      <path class="wire flow" d="M1075 488 C 1120 470, 1120 400, 1163 385"/>
+      <path class="wire flow" d="M1075 532 C 1120 550, 1120 620, 1163 635"/>
+      <!-- gamma / gradium → outreach -->
+      <path class="wire flow" d="M1352 385 C 1400 395, 1400 470, 1438 492"/>
+      <path class="wire flow" d="M1352 635 C 1400 625, 1400 550, 1438 528"/>
+      <!-- travelling sparks -->
+      <circle class="spark" r="4"><animateMotion dur="2.6s" repeatCount="indefinite" path="M330 520 C 430 520, 460 512, 545 510"/></circle>
+      <circle class="spark" r="4"><animateMotion dur="2.2s" begin="1s" repeatCount="indefinite" path="M735 510 C 800 510, 810 510, 868 510"/></circle>
+      <circle class="spark" r="4"><animateMotion dur="2.4s" begin=".4s" repeatCount="indefinite" path="M1075 488 C 1120 470, 1120 400, 1163 385"/></circle>
+      <circle class="spark" r="4"><animateMotion dur="2.4s" begin="1.6s" repeatCount="indefinite" path="M1075 532 C 1120 550, 1120 620, 1163 635"/></circle>
+    </svg>
+
+    <div class="top"><span class="brand"><span class="dot"></span> GTM Console</span><span>The agent</span></div>
+    <div class="headline">
+      <div class="kicker">Autonomous acquisition agent</div>
+      <h1>Signal in. <span class="ghost">Campaign out.</span></h1>
+    </div>
+
+    <!-- signals column -->
+    <div class="abs col-label rise" style="--x:220;--y:340;--w:280;--d:.05s"><b>Sillage</b> · detect</div>
+    <div class="abs sig rise" style="--x:220;--y:415;--w:220;--d:.1s"><i>◆</i><b>People move</b><span class="blink"></span></div>
+    <div class="abs sig rise" style="--x:220;--y:520;--w:220;--d:.18s"><i>◆</i><b>Funding</b><span class="blink" style="animation-delay:.5s"></span></div>
+    <div class="abs sig rise" style="--x:220;--y:625;--w:220;--d:.26s"><i>◆</i><b>Competitor move</b><span class="blink" style="animation-delay:1s"></span></div>
+
+    <!-- claude core -->
+    <div class="abs core rise" style="--x:640;--y:510;--w:190;--d:.3s">
+      <div class="nm">Claude</div>
+      <div class="cap">reasons · decides</div>
+    </div>
+    <div class="abs term rise" style="--x:640;--y:722;--w:440;--d:.45s">
+      <div class="bar"><i></i><i></i><i></i><span class="ttl">claude · live reasoning</span></div>
+      <div class="body">
+        <div class="tl"><span class="tk s">search</span>Station F Head of Partnerships</div>
+        <div class="tl"><span class="tk t">think</span>champion moved → act before batch opens</div>
+        <div class="tl"><span class="tk r">found</span>10 sources · committee mapped</div>
+      </div>
+    </div>
+
+    <!-- outputs -->
+    <div class="abs node rise" style="--x:970;--y:510;--w:210;--d:.4s">
+      <div class="nm">FullEnrich</div><div class="cap">committee · ✆ ✉ verified</div>
+    </div>
+    <div class="abs node rise" style="--x:1258;--y:385;--w:190;--d:.5s">
+      <div class="nm">Gamma</div><div class="cap">1:1 landing page</div>
+    </div>
+    <div class="abs node rise" style="--x:1258;--y:635;--w:190;--d:.55s">
+      <div class="nm">Gradium</div><div class="cap">30-sec voice pitch</div>
+    </div>
+    <div class="abs parallel rise" style="--x:1258;--y:510;--w:110;--d:.6s">‖ parallel</div>
+    <div class="abs node rise" style="--x:1500;--y:510;--w:175;--d:.65s" >
+      <div class="nm">Outreach</div><div class="cap">3 threads / account</div>
+    </div>
+
+    <div class="collab"><span class="hot">Claude</span><span>Sillage</span><span>FullEnrich</span><span>Gamma</span><span>Gradium</span></div>
+  </section>
+
+  <!-- ════════ SLIDE 2 — one real run, real output ════════ -->
+  <section class="slide">
+    <svg class="wires" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <!-- signal → committee members -->
+      <path class="wire flow" d="M400 430 C 470 430, 470 360, 528 352"/>
+      <path class="wire flow" d="M400 460 C 460 470, 460 470, 528 472"/>
+      <path class="wire flow" d="M400 490 C 470 500, 470 585, 528 592"/>
+      <!-- committee → assets -->
+      <path class="wire flow" d="M955 352 C 1010 340, 1000 315, 1048 310"/>
+      <path class="wire flow" d="M955 472 C 1010 480, 1000 540, 1048 552"/>
+      <path class="wire flow" d="M955 592 C 1010 600, 1000 690, 1048 700"/>
+      <circle class="spark" r="4"><animateMotion dur="2.4s" repeatCount="indefinite" path="M400 460 C 460 470, 460 470, 528 472"/></circle>
+      <circle class="spark" r="4"><animateMotion dur="2.6s" begin=".8s" repeatCount="indefinite" path="M955 352 C 1010 340, 1000 315, 1048 310"/></circle>
+      <circle class="spark" r="4"><animateMotion dur="2.6s" begin="1.5s" repeatCount="indefinite" path="M955 592 C 1010 600, 1000 690, 1048 700"/></circle>
+    </svg>
+
+    <div class="top"><span class="brand"><span class="dot"></span> GTM Console</span><span>One real run · live APIs</span></div>
+    <div class="headline">
+      <div class="kicker">Real output — untouched</div>
+      <h1>One run. <span class="ghost">Everything below is generated.</span></h1>
+    </div>
+
+    <!-- the signal -->
+    <div class="abs col-label rise" style="--x:240;--y:295;--w:320;--d:.05s"><b>Sillage</b> · the signal</div>
+    <div class="abs sigcard rise" style="--x:240;--y:455;--w:330;--d:.1s">
+      <div class="tag">◆ people move · act now</div>
+      <div class="co">Station F</div>
+      <div class="row">
+        <div class="gauge">
+          <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="none" stroke="var(--line)" stroke-width="4"/>
+          <circle cx="24" cy="24" r="20" fill="none" stroke="var(--clay)" stroke-width="4" stroke-linecap="round" stroke-dasharray="125.6" stroke-dashoffset="10"/></svg>
+          <div class="v">92<s>score</s></div>
+        </div>
+        <div class="why">F/ai batch №2 opening — partner roster in play</div>
+      </div>
+    </div>
+
+    <!-- the committee -->
+    <div class="abs col-label rise" style="--x:740;--y:295;--w:430;--d:.15s"><b>FullEnrich</b> · buying committee</div>
+    <div class="abs member rise" style="--x:740;--y:352;--w:430;--d:.2s">
+      <div class="av">RV</div>
+      <div><div class="nm">Roxanne Varza</div><div class="role">economic buyer</div></div>
+      <div class="got"><span class="vchip">✆ +33 6 ·· 27 83</span><span class="vchip">✉ verified</span></div>
+    </div>
+    <div class="abs member m2 rise" style="--x:740;--y:472;--w:430;--d:.28s">
+      <div class="av">ME</div>
+      <div><div class="nm">Marwan Elfitesse</div><div class="role">champion</div></div>
+      <div class="got"><span class="vchip">✉ verified</span></div>
+    </div>
+    <div class="abs member m3 rise" style="--x:740;--y:592;--w:430;--d:.36s">
+      <div class="av">XN</div>
+      <div><div class="nm">Xavier Niel</div><div class="role">influencer</div></div>
+      <div class="got"><span class="vchip off">in linkedin</span></div>
+    </div>
+
+    <!-- the assets -->
+    <div class="abs col-label rise" style="--x:1280;--y:170;--w:440;--d:.3s"><b>Gamma ‖ Gradium</b> · built in parallel</div>
+    <div class="abs browser rise" style="--x:1280;--y:320;--w:440;--d:.35s">
+      <div class="bar"><i></i><i></i><i></i><span class="url">gamma.app/docs/anthropic-x-station-f</span></div>
+      <div class="page">
+        <div class="hero">Anthropic <em>×</em> Station F</div>
+        <div class="sk w85"></div><div class="sk w60"></div><div class="sk w40"></div>
+        <span class="skbtn"></span>
+      </div>
+    </div>
+    <div class="abs player rise" style="--x:1280;--y:552;--w:440;--d:.45s">
+      <span class="pl">▶</span>
+      <div class="wave"></div>
+      <span class="tm">0:31 · voice pitch</span>
+    </div>
+    <div class="abs mails rise" style="--x:1280;--y:706;--w:440;--d:.55s">
+      <div class="mr"><span class="ic">✉</span><b>Roxanne</b><span class="rl">roi framing</span><span class="ok">✓</span></div>
+      <div class="mr"><span class="ic">✉</span><b>Marwan</b><span class="rl">workflow framing</span><span class="ok">✓</span></div>
+      <div class="mr"><span class="ic">✉</span><b>Xavier</b><span class="rl">strategic framing</span><span class="ok">✓</span></div>
+    </div>
+
+    <!-- stats -->
+    <div class="abs statline rise" style="--x:800;--y:830;--w:1100;--d:.65s">
+      <div class="st"><b>~8 <em>min</em></b><span>signal → campaign</span></div>
+      <div class="st"><b>3<em>×</em></b><span>threads per account</span></div>
+      <div class="st"><b>0</b><span>cold touches</span></div>
+    </div>
+  </section>
+
+</div>
+<div class="hint">← → · space · click</div>
+
+<script>
+  let cur = 0;
+  const slides = document.querySelectorAll('.slide');
+  function show(n){
+    cur = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,i)=>s.classList.toggle('active', i===cur));
+  }
+  document.addEventListener('keydown', e=>{
+    if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){ e.preventDefault(); show(cur+1); }
+    if(e.key==='ArrowLeft'||e.key==='PageUp'){ e.preventDefault(); show(cur-1); }
+  });
+  document.addEventListener('click', ()=>show((cur+1)%slides.length));
+  // deep-link: pitch.html#2 opens slide 2
+  const h = parseInt(location.hash.slice(1), 10);
+  if(h) show(h-1);
+
+  // voice waveform bars
+  const wave = document.querySelector('.wave');
+  for(let i=0;i<34;i++){
+    const b = document.createElement('i');
+    b.style.height = (18+Math.random()*74)+'%';
+    b.style.animationDelay = (Math.random()*.9)+'s';
+    wave.appendChild(b);
+  }
+</script>
+</body>
+</html>

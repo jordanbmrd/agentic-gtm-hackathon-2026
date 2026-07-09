@@ -22,16 +22,16 @@ which is passed in at runtime (no hardcoded brand).
 from __future__ import annotations
 
 import json
-from typing import Any, Optional, Type, TypeVar
+from typing import Any, Callable, Optional, Type, TypeVar
 
 import anthropic
 from pydantic import BaseModel
 
 from .config import settings
 from .models import (
+    BuyingCommittee,
     ChurnTriage,
     Company,
-    DeciderIdentity,
     EmailDraft,
     EnrichedContact,
     GammaBrief,
@@ -43,6 +43,9 @@ from .models import (
 )
 
 T = TypeVar("T", bound=BaseModel)
+
+# Live activity events: kind is 'step' | 'thinking' | 'search' | 'result'.
+EventSink = Callable[[str, str], None]
 
 DOCTRINE_PARTNERSHIPS = """Doctrine — STRATEGIC PARTNERSHIPS:
 - We NEVER prospect cold. Every action starts from a detected intent signal.
@@ -117,12 +120,20 @@ def _system(company: Company, mode: Mode) -> str:
 
 
 class Brain:
-    def __init__(self) -> None:
+    def __init__(self, on_event: Optional[EventSink] = None) -> None:
         # A generous timeout (30 min) lets non-streaming structured-output calls
         # use a large max_tokens budget: the SDK otherwise refuses non-streaming
         # requests it estimates could exceed 10 minutes (max_tokens > ~21k).
         self._client = anthropic.AsyncAnthropic(timeout=1800.0)
         self._model = settings.claude_model
+        self._on_event = on_event
+
+    def _emit(self, kind: str, text: str) -> None:
+        if self._on_event:
+            try:
+                self._on_event(kind, text)
+            except Exception:
+                pass  # the activity feed must never break the pipeline
 
     # ---------------------------------------------------------------- helpers
     async def _parse(self, system: str, prompt: str, schema: Type[T], max_tokens: int = 16000) -> T:
@@ -157,6 +168,9 @@ class Brain:
                 tools=tools,
                 messages=messages,
             ) as stream:
+                async for event in stream:
+                    if getattr(event, "type", "") == "content_block_stop":
+                        self._emit_block(stream, getattr(event, "index", None))
                 final = await stream.get_final_message()
             parts += [b.text for b in final.content if b.type == "text"]
             if final.stop_reason == "pause_turn":
@@ -164,6 +178,29 @@ class Brain:
                 continue
             break
         return "\n".join(parts)
+
+    def _emit_block(self, stream: Any, index: Optional[int]) -> None:
+        """Surface one finished content block (search / results / thinking) to the feed."""
+        if self._on_event is None or index is None:
+            return
+        try:
+            block = stream.current_message_snapshot.content[index]
+        except Exception:
+            return
+        btype = getattr(block, "type", "")
+        if btype == "server_tool_use":
+            block_input = getattr(block, "input", None)
+            query = block_input.get("query") if isinstance(block_input, dict) else None
+            if query:
+                self._emit("search", f"Web search: “{query}”")
+        elif btype == "web_search_tool_result":
+            content = getattr(block, "content", None)
+            if isinstance(content, list) and content:
+                self._emit("result", f"{len(content)} sources found")
+        elif btype == "thinking":
+            text = (getattr(block, "thinking", "") or "").strip().replace("\n", " ")
+            if text:
+                self._emit("thinking", text[:300])
 
     # ----------------------------------------------------- retention (churn)
     async def assess_churn(
@@ -216,6 +253,7 @@ class Brain:
         self, company: Company, mode: Mode, raw_signals: list[dict[str, Any]], n: int
     ) -> list[ScoredSignal]:
         play = "strategic-partnership" if mode == "partnerships" else "qualified-sales"
+        self._emit("step", f"Reading {len(raw_signals)} Sillage signals — scoring for a {play} play…")
         prompt = (
             "Here is the raw Sillage detection feed (JSON). Analyze every signal, apply the "
             f"signal-priority doctrine, and return the top {n} most actionable warm leads for a "
@@ -249,6 +287,7 @@ class Brain:
                 "domain, the signal type, what happened, and why it opens a partnership with us."
             )
             extract_note = "why it opens a partnership with us"
+        self._emit("step", "No live feed — researching warm leads on the web…")
         notes = await self._web_research(_system(company, mode), ask, max_uses=5, max_tokens=20000)
         prompt = (
             f"From these research notes, extract the top {n} warm leads as structured data, highest "
@@ -295,9 +334,14 @@ class Brain:
             "to go after them now, grounded in something real you found."
             f"{exclusion}"
         )
+        self._emit(
+            "step",
+            f"Mapping the market for {company.name} — competitors, their clients, and net-new targets…",
+        )
         notes = await self._web_research(
             _system(company, "outbound"), content, max_uses=max_uses, max_tokens=24000
         )
+        self._emit("step", "Research done — structuring the market map…")
         prompt = (
             "From these research notes, produce the structured market map. For each target set "
             "`source` to 'prospect_direct' or 'client_concurrent' (and `competitor` to the competitor "
@@ -311,36 +355,47 @@ class Brain:
         return await self._parse(_system(company, "outbound"), prompt, MarketMap, max_tokens=24000)
 
     # ---------------------------------------------------------- 2. FullEnrich
-    async def identify_decider(
+    async def identify_committee(
         self, company: Company, mode: Mode, signal: ScoredSignal
-    ) -> DeciderIdentity:
-        """Web research + structured extraction of the best decision-maker to call."""
+    ) -> BuyingCommittee:
+        """Web research + structured extraction of the 2-3 person buying committee.
+
+        Multi-threaded outreach: we never bet an account on a single inbox — the
+        economic buyer owns the budget, the champion owns the problem.
+        """
         if mode == "outbound":
             role_hint = (
-                "the economic buyer or internal champion for what we sell — the leader who owns "
-                "the budget and the problem (e.g. VP/Head of the relevant function, CTO, Head of "
-                "AI/Data/Engineering, Head of Growth), matching our product and ICP"
+                "(1) the ECONOMIC BUYER — the leader who owns the budget and the problem "
+                "(e.g. VP/Head of the relevant function, CTO, Head of AI/Data/Engineering, "
+                "Head of Growth), matching our product and ICP; (2) a likely CHAMPION — a "
+                "senior operator who feels the pain daily and would push for us internally; "
+                "(3) optionally an INFLUENCER (exec sponsor, adjacent leader)"
             )
             goal = "open a qualified sales conversation"
         else:
             role_hint = (
-                "the partnerships decision-maker (Head of Partnerships, Director of Programs, "
-                "VP Ecosystem, Managing Director…)"
+                "(1) the partnerships ECONOMIC BUYER (Head of Partnerships, Director of "
+                "Programs, VP Ecosystem, Managing Director…); (2) a likely CHAMPION who runs "
+                "the programs day-to-day; (3) optionally an INFLUENCER (exec sponsor)"
             )
             goal = "open a strategic-partnership conversation"
+        self._emit("step", f"Mapping the buying committee at {signal.company_name}…")
         content = (
             f"Target account: {signal.company_name} ({signal.company_domain or 'domain unknown'}).\n"
             f"Signal: {signal.summary}\n\n"
-            f"Find the ONE person we should call to {goal}: {role_hint}. "
-            "Use web search. Return their full name, exact current job title, "
-            "LinkedIn URL if findable, and cite your source."
+            f"Find the 2-3 REAL people forming the buying committee we should engage to {goal}: "
+            f"{role_hint}. Use web search. Only include people you can actually name from a "
+            "source — 2 well-sourced people beat 3 guesses. For each: full name, exact current "
+            "job title, LinkedIn URL if findable, their role in the deal, and cite your source."
         )
-        notes = await self._web_research(_system(company, mode), content, max_uses=4, max_tokens=16000)
+        notes = await self._web_research(_system(company, mode), content, max_uses=5, max_tokens=16000)
         prompt = (
-            "From these research notes, extract the single best decision-maker "
-            f"to contact at {signal.company_name}:\n\n{notes}"
+            "From these research notes, extract the buying committee (2-3 people, most "
+            f"important first) to contact at {signal.company_name}. Set role_in_deal to "
+            "'economic_buyer', 'champion' or 'influencer' for each. Drop anyone not "
+            f"grounded in the notes:\n\n{notes}"
         )
-        return await self._parse(_system(company, mode), prompt, DeciderIdentity)
+        return await self._parse(_system(company, mode), prompt, BuyingCommittee)
 
     # --------------------------------------------------------------- 3. Gamma
     async def write_gamma_brief(
@@ -348,6 +403,7 @@ class Brain:
     ) -> GammaBrief:
         who = f"{contact.first_name} {contact.last_name}, {contact.job_title}" if contact else "the leadership team"
         switch = _switch_note(signal)
+        self._emit("step", f"Writing the landing-page brief for {signal.company_name}…")
         if mode == "outbound":
             prompt = (
                 f"Write the content brief for a tailored VALUE landing page for the account "
@@ -396,6 +452,7 @@ class Brain:
     ) -> VoiceScript:
         name = contact.first_name if contact else "there"
         role = contact.job_title if contact else "decision maker"
+        self._emit("step", f"Writing the 30-second spoken pitch for {name}…")
         if mode == "outbound":
             frame = (
                 f"Write the spoken phone pitch the voice agent delivers to {name} ({role}) at "
@@ -439,6 +496,12 @@ class Brain:
         name = contact.first_name if contact else "there"
         role = contact.job_title if contact else "decision maker"
         sign = f" Sign off from {company.contact_email}." if company.contact_email else ""
+        deal_role = (contact.role_in_deal or "").replace("_", " ") if contact else ""
+        role_frame = {
+            "economic buyer": "They are the ECONOMIC BUYER — frame around business outcome, ROI and low risk.",
+            "champion": "They are a likely CHAMPION — frame around their daily workflow pain and make them look good internally.",
+            "influencer": "They are an INFLUENCER — frame around the strategic angle and invite them to loop in the owner.",
+        }.get(deal_role, "")
         if mode == "outbound":
             frame = (
                 f"Write the outbound sales email from {company.name} to {name} ({role}) at "
@@ -463,11 +526,19 @@ class Brain:
             )
         prompt = (
             f"{frame}"
-            f"Landing page to link: {landing_page_url or '(landing page link)'}\n\n"
+            + (f"{role_frame}\n" if role_frame else "")
+            + f"Landing page to link: {landing_page_url or '(landing page link)'}\n\n"
             "Rules:\n"
             "- English. Short: 90-130 words. Skimmable, warm, specific.\n"
             "- Subject line references the signal, no clickbait.\n"
             f"{rules}\n"
             "- Body is plain text (no markdown). Sign off as the team at the company."
         )
-        return await self._parse(_system(company, mode), prompt, EmailDraft)
+        self._emit("step", f"Drafting the email to {name} ({deal_role or role})…")
+        draft = await self._parse(_system(company, mode), prompt, EmailDraft)
+        if contact:
+            draft.to_name = f"{contact.first_name} {contact.last_name}".strip()
+            draft.to_role = contact.role_in_deal
+            if contact.email:
+                draft.to = contact.email
+        return draft

@@ -22,7 +22,7 @@ import mimetypes
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
 import httpx
 
@@ -30,6 +30,7 @@ from agent.config import settings
 from agent.models import Campaign, Company, MarketMap, ScoredSignal
 from agent.orchestrator import Orchestrator
 from agent.services.retention import assess as assess_retention
+from agent.services.sillage import SillageClient
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "out"
@@ -54,6 +55,24 @@ def market_file(mode: str) -> Path:
 _lock = threading.Lock()
 _finding = {m: {"running": False, "error": None} for m in MODES}  # per mode
 _builds: dict[str, dict] = {}  # lead_id -> {running, phase, error}
+_scan = {"running": False, "error": None}  # live Sillage signal run
+
+# Live agent-reasoning feed, per job: 'find:<mode>' | 'build:<lead_id>' | 'scan'.
+# Each entry: {"kind": "step|thinking|search|result", "text": str}. Bounded.
+_activity: dict[str, list[dict]] = {}
+
+
+def add_activity(key: str, kind: str, text: str) -> None:
+    with _lock:
+        log = _activity.setdefault(key, [])
+        log.append({"kind": kind, "text": text})
+        del log[:-150]
+
+
+def event_sink(key: str):
+    """An Orchestrator/Brain on_event callback bound to one job's feed."""
+    _activity[key] = []
+    return lambda kind, text: add_activity(key, kind, text)
 
 
 # ------------------------------------------------------------------ storage
@@ -105,7 +124,7 @@ def run_find(mode: str) -> None:
 
     async def go() -> list[dict]:
         async with httpx.AsyncClient(timeout=90) as http:
-            orch = Orchestrator(http, OUT)
+            orch = Orchestrator(http, OUT, on_event=event_sink(f"find:{mode}"))
             leads = await orch.find_leads(company, mode=mode, n=5)
             return [l.model_dump() for l in leads]
 
@@ -128,7 +147,7 @@ def run_discover(mode: str, depth: str) -> None:
 
     async def go() -> MarketMap:
         async with httpx.AsyncClient(timeout=None) as http:
-            orch = Orchestrator(http, OUT)
+            orch = Orchestrator(http, OUT, on_event=event_sink(f"find:{mode}"))
             return await orch.discover_market(company, depth=depth, existing=existing)
 
     try:
@@ -162,7 +181,7 @@ def run_build(lead_id: str, mode: str) -> None:
 
     async def go() -> Campaign:
         async with httpx.AsyncClient(timeout=90) as http:
-            orch = Orchestrator(http, OUT)
+            orch = Orchestrator(http, OUT, on_event=event_sink(f"build:{lead_id}"))
             return await orch.build_campaign(company, lead, mode=mode, progress=progress)
 
     try:
@@ -173,6 +192,53 @@ def run_build(lead_id: str, mode: str) -> None:
     except Exception as e:
         with _lock:
             _builds[lead_id] = {"running": False, "phase": None, "error": str(e)}
+
+
+def run_scan() -> None:
+    """Live Sillage scan: launch a fresh signal run on every agent, wait for the
+    detections to land, then re-score the partnerships leads from the new feed."""
+
+    async def go() -> None:
+        async with httpx.AsyncClient(timeout=60) as http:
+            sillage = SillageClient(http)
+            agents = await sillage.list_agents()
+            if not agents:
+                raise RuntimeError("no Sillage agents configured in the workspace")
+            add_activity("scan", "step", f"Launching fresh signal runs on {len(agents)} Sillage agent(s)…")
+            run_ids: list[str] = []
+            for a in agents:
+                agent_id = a.get("id") or a.get("agent_id") or a.get("uid")
+                name = a.get("name") or a.get("type") or agent_id
+                try:
+                    for r in await sillage.launch_signal_run(agent_id):
+                        rid = r.get("signal_request_id")
+                        if rid:
+                            run_ids.append(rid)
+                    add_activity("scan", "search", f"Agent “{name}” scanning…")
+                except Exception as e:
+                    add_activity("scan", "result", f"Agent “{name}” skipped ({e})")
+            if not run_ids:
+                raise RuntimeError("no signal runs could be launched")
+            stages = await asyncio.gather(
+                *(sillage.wait_signal_run(rid, timeout_s=240) for rid in run_ids)
+            )
+            done = sum(1 for s in stages if s.startswith("completed"))
+            add_activity("scan", "result", f"{done}/{len(run_ids)} signal run(s) completed — feed refreshed")
+
+    try:
+        asyncio.run(go())
+        with _lock:
+            _scan.update(running=False, error=None)
+        # fresh detections are in — re-score the partnerships leads right away
+        with _lock:
+            already = _finding["partnerships"]["running"]
+            if not already:
+                _finding["partnerships"] = {"running": True, "error": None}
+        if not already:
+            run_find("partnerships")
+    except Exception as e:
+        with _lock:
+            _scan.update(running=False, error=str(e))
 
 
 def _mode_state(mode: str) -> dict:
@@ -189,12 +255,14 @@ def _mode_state(mode: str) -> dict:
                 "phase": job.get("phase"),
                 "build_error": job.get("error"),
                 "audio": audio,
+                "activity": _activity.get(f"build:{lid}", []) if job.get("running") else [],
             }
         )
     market = load_market(mode)
     return {
         "finding": _finding[mode]["running"],
         "find_error": _finding[mode]["error"],
+        "activity": _activity.get(f"find:{mode}", []) if _finding[mode]["running"] else [],
         "leads": leads_out,
         "market": {"summary": market.get("summary"), "competitors": market.get("competitors", [])}
         if market
@@ -206,7 +274,49 @@ def build_state() -> dict:
     return {
         "company": load_company(),
         "modes": {mode: _mode_state(mode) for mode in MODES},
+        "scan": {**_scan, "activity": _activity.get("scan", []) if _scan["running"] else []},
     }
+
+
+# --- company images (SerpAPI Google Images) — cached per query, key stays server-side ---
+_images_cache: dict[str, dict] = {}
+
+
+def get_company_images(query: str) -> dict:
+    cached = _images_cache.get(query)
+    if cached is not None:
+        return cached
+    if not settings.serpapi_api_key:
+        return {"images": [], "error": "SERPAPI_API_KEY not set"}
+    try:
+        r = httpx.get(
+            "https://serpapi.com/search.json",
+            params={
+                "engine": "google_images",
+                "q": query,
+                "api_key": settings.serpapi_api_key,
+                "safe": "active",
+            },
+            timeout=20,
+        )
+        r.raise_for_status()
+        results = r.json().get("images_results", [])[:8]
+        data = {
+            "images": [
+                {
+                    "thumbnail": i.get("thumbnail"),
+                    "original": i.get("original"),
+                    "title": i.get("title"),
+                    "source": i.get("source"),
+                }
+                for i in results
+                if i.get("thumbnail")
+            ]
+        }
+    except Exception as e:  # never crash the UI over an image strip
+        return {"images": [], "error": str(e)}
+    _images_cache[query] = data
+    return data
 
 
 # --- retention (churn radar) — third motion, computed on demand from Sillage ---
@@ -274,6 +384,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, build_state())
         if path == "/api/retention":
             return self._json(200, get_retention())
+        if path == "/api/images":
+            q = (parse_qs(urlparse(self.path).query).get("q") or [""])[0].strip()
+            if not q:
+                return self._json(400, {"error": "q required"})
+            return self._json(200, get_company_images(q))
         if path.startswith("/out/"):
             target = (ROOT / path.lstrip("/")).resolve()
             if OUT in target.parents and target.is_file():
@@ -343,12 +458,23 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=run_build, args=(lead_id, mode), daemon=True).start()
             return self._json(200, {"ok": True})
 
+        if path == "/api/scan":
+            with _lock:
+                if _scan["running"]:
+                    return self._json(200, {"ok": True, "already": True})
+                _scan.update(running=True, error=None)
+            _activity["scan"] = []
+            threading.Thread(target=run_scan, daemon=True).start()
+            return self._json(200, {"ok": True})
+
         if path == "/api/email":
             lead_id = body.get("lead_id")
             camp = load_campaign(lead_id) if lead_id else None
             if not camp or not camp.get("email"):
                 return self._json(400, {"error": "no email draft for this lead"})
             camp["email"]["sent"] = True
+            for draft in camp.get("emails") or []:
+                draft["sent"] = True
             save_campaign(lead_id, camp)
             return self._json(200, camp["email"])
 

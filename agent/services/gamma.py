@@ -31,6 +31,9 @@ class GammaClient:
             "format": "webpage",
             "numCards": 6,
             "cardSplit": "auto",
+            # public view link — required for the in-app iframe preview (and for the
+            # prospect to open the page at all)
+            "sharingOptions": {"externalAccess": "view"},
             "additionalInstructions": brief.additional_instructions[:5000],
             "textOptions": {
                 "amount": "medium",

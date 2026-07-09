@@ -12,6 +12,7 @@ Design choices:
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import platform
 import re
@@ -21,8 +22,8 @@ from typing import Any, Callable, Optional
 import httpx
 from rich.console import Console
 
-from .brain import Brain
-from .models import Campaign, Company, MarketMap, Mode, ScoredSignal
+from .brain import Brain, EventSink
+from .models import Campaign, Company, EmailDraft, EnrichedContact, MarketMap, Mode, ScoredSignal
 from .services.fullenrich import FullEnrichClient
 from .services.gamma import GammaClient
 from .services.gradium import GradiumClient
@@ -34,14 +35,22 @@ Progress = Callable[[str, Campaign], None]
 
 
 class Orchestrator:
-    def __init__(self, http: httpx.AsyncClient, out_dir):
+    def __init__(self, http: httpx.AsyncClient, out_dir, on_event: Optional[EventSink] = None):
         self.http = http
         self.out_dir = out_dir
-        self.brain = Brain()
+        self.on_event = on_event
+        self.brain = Brain(on_event=on_event)
         self.sillage = SillageClient(http)
         self.fullenrich = FullEnrichClient(http)
         self.gamma = GammaClient(http)
         self.gradium = GradiumClient(http)
+
+    def _emit(self, kind: str, text: str) -> None:
+        if self.on_event:
+            try:
+                self.on_event(kind, text)
+            except Exception:
+                pass  # the activity feed must never break the pipeline
 
     # ------------------------------------------------------------ find leads
     async def find_leads(
@@ -119,55 +128,100 @@ class Orchestrator:
             if progress:
                 progress(phase, campaign)
 
-        # ---- 2/3. FullEnrich — decision-maker & coordinates -------------
+        # ---- 2/3. Claude + FullEnrich — buying committee & coordinates --
         step("contact")
         try:
-            decider = await self.brain.identify_decider(company, mode, lead)
-            campaign.decider = decider
-            campaign.contact = await self.fullenrich.enrich_decider(
-                decider, lead.company_name, lead.company_domain
-            )
+            board = await self.brain.identify_committee(company, mode, lead)
+            members = board.members[:3]
+            campaign.deciders = members
+            campaign.decider = members[0] if members else None
+            if members:
+                self._emit(
+                    "step",
+                    f"FullEnrich: one bulk waterfall for {len(members)} committee member(s) — phones + work emails…",
+                )
+                campaign.committee = await self.fullenrich.enrich_committee(
+                    members, lead.company_name, lead.company_domain
+                )
+                campaign.contact = self._primary(campaign.committee)
+                reached = sum(1 for c in campaign.committee if c.email or c.phone)
+                self._emit("result", f"Verified coordinates for {reached}/{len(campaign.committee)} member(s)")
         except Exception as e:
             console.print(f"[yellow]Enrichment degraded: {e}[/yellow]")
 
-        # ---- 4. Gamma — landing page (co-branded or value page) ---------
-        step("page")
-        try:
-            brief = await self.brain.write_gamma_brief(company, mode, lead, campaign.contact)
-            campaign.landing_page = await self.gamma.generate_landing_page(brief)
-            if campaign.landing_page:
-                campaign.landing_page.title = brief.title
-        except Exception as e:
-            console.print(f"[yellow]Gamma degraded: {e}[/yellow]")
+        # ---- 4/5. Gamma ∥ Gradium — page and voice run concurrently -----
+        # The voice pitch doesn't need the page URL (it says the link arrives by
+        # email right after the call), so both assets build in parallel while
+        # Gamma's generation polls to completion.
+        step("assets")
 
-        # ---- 5. Gradium — the voice pitch -------------------------------
-        step("voice")
-        page_url = campaign.landing_page.url if campaign.landing_page else None
-        try:
-            script = await self.brain.write_voice_script(company, mode, lead, campaign.contact, page_url)
-            campaign.voice_script = script
-            voice_id = await self.gradium.pick_voice(script.language)
-            if voice_id:
-                audio_path = self.out_dir / lead.lead_id / "pitch.wav"
-                await self.gradium.synthesize(script.script, voice_id, audio_path)
-                campaign.audio_path = str(audio_path)
-        except Exception as e:
-            console.print(f"[yellow]Voice degraded: {e}[/yellow]")
+        async def make_page() -> None:
+            try:
+                brief = await self.brain.write_gamma_brief(company, mode, lead, campaign.contact)
+                self._emit("step", f"Gamma: generating “{brief.title}”…")
+                campaign.landing_page = await self.gamma.generate_landing_page(brief)
+                if campaign.landing_page:
+                    campaign.landing_page.title = brief.title
+            except Exception as e:
+                console.print(f"[yellow]Gamma degraded: {e}[/yellow]")
 
-        # ---- 6. Email draft (simulated send) ----------------------------
+        async def make_voice() -> None:
+            try:
+                script = await self.brain.write_voice_script(company, mode, lead, campaign.contact, None)
+                campaign.voice_script = script
+                self._emit("step", "Gradium: picking a voice and synthesizing the pitch…")
+                voice_id = await self.gradium.pick_voice(script.language)
+                if voice_id:
+                    audio_path = self.out_dir / lead.lead_id / "pitch.wav"
+                    await self.gradium.synthesize(script.script, voice_id, audio_path)
+                    campaign.audio_path = str(audio_path)
+            except Exception as e:
+                console.print(f"[yellow]Voice degraded: {e}[/yellow]")
+
+        await asyncio.gather(make_page(), make_voice())
+
+        # ---- 6. Emails — one role-tailored draft per committee member ---
         step("email")
-        try:
-            campaign.email = await self.brain.write_email(company, mode, lead, campaign.contact, page_url)
-            if campaign.contact and campaign.contact.email:
-                campaign.email.to = campaign.contact.email
-        except Exception as e:
-            console.print(f"[yellow]Email draft degraded: {e}[/yellow]")
+        page_url = campaign.landing_page.url if campaign.landing_page else None
+        targets: list[Optional[EnrichedContact]] = list(campaign.committee) or [campaign.contact]
+        drafts = await asyncio.gather(
+            *(self.brain.write_email(company, mode, lead, ct, page_url) for ct in targets),
+            return_exceptions=True,
+        )
+        campaign.emails = [d for d in drafts if isinstance(d, EmailDraft)]
+        for err in drafts:
+            if isinstance(err, Exception):
+                console.print(f"[yellow]Email draft degraded: {err}[/yellow]")
+        if campaign.emails:
+            primary_name = (
+                f"{campaign.contact.first_name} {campaign.contact.last_name}".strip()
+                if campaign.contact
+                else None
+            )
+            campaign.email = next(
+                (e for e in campaign.emails if primary_name and e.to_name == primary_name),
+                campaign.emails[0],
+            )
 
         campaign.status = "ready"
         campaign.phase = "done"
         if progress:
             progress("done", campaign)
         return campaign
+
+    @staticmethod
+    def _primary(committee: list[EnrichedContact]) -> Optional[EnrichedContact]:
+        """The member we call first: prefer reachable economic buyers, then anyone reachable."""
+        if not committee:
+            return None
+        reachable = [c for c in committee if c.email or c.phone]
+        for pool in (reachable, committee):
+            for c in pool:
+                if c.role_in_deal == "economic_buyer":
+                    return c
+            if pool:
+                return pool[0]
+        return committee[0]
 
     # ------------------------------------------------------------- helpers
     def play_audio(self, campaign: Campaign) -> None:
